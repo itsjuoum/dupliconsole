@@ -1,0 +1,247 @@
+{{define "content"}}
+{{$r := .Run}}
+<a class="back-link" href="{{.Base}}/jobs">{{$.T "← Backup jobs"}}</a>
+<div id="live-region" data-live-url="{{.LiveURL}}">
+  <section class="panel run-hero">
+    <div class="run-hero-head">
+      <div class="run-hero-title">
+        <span class="avatar avatar-lg">{{initial $r.BackupName}}</span>
+        <div>
+          <div class="machine-hero-title">
+            <h2>{{default $r.BackupName $r.BackupID}}</h2>
+            {{template "statusBadge" $r}}
+          </div>
+          <p>{{$r.Operation}} {{$.T "on"}} <a href="{{$r.MachineHref}}">{{default $r.MachineName "Unknown machine"}}</a> {{$.T "· started"}} {{datetime $r.StartedAt}}</p>
+        </div>
+      </div>
+      <div class="run-hero-percent">
+        <strong>{{$r.ProgressPct}}%</strong>
+        <span>{{if $r.IsRunning}}{{$.T "in progress"}}{{else}}{{$r.Duration}}{{end}}</span>
+      </div>
+    </div>
+    <progress class="progress progress-lg" max="100" value="{{$r.ProgressPct}}" aria-label="{{$.T "Run progress"}}">{{$r.ProgressPct}}%</progress>
+    <div class="run-hero-foot">
+      <span>{{if $r.Phase}}{{$r.Phase}}{{else}}{{$.T "No phase reported"}}{{end}}</span>
+      <span>{{if $r.IsRunning}}{{$.T "Last update"}} {{reltime $r.UpdatedAt}}{{else}}{{$.T "Finished"}} {{if $r.EndedAt}}{{datetime $r.EndedAt}}{{else}}{{datetime $r.UpdatedAt}}{{end}}{{end}}</span>
+    </div>
+  </section>
+
+  {{if $r.ErrorMessage}}
+  <div class="alert alert-error" role="alert">{{template "icon-alert"}}<div><strong>{{if eq $r.Status "warning"}}{{$.T "Completed with warnings"}}{{else if eq $r.Status "failed"}}{{$.T "Failure message"}}{{else}}{{$.T "Message"}}{{end}}</strong><p>{{$r.ErrorMessage}}</p></div></div>
+  {{end}}
+
+  <section class="metrics-grid" aria-label="{{$.T "Run metrics"}}">
+    <article class="metric-card">
+      <span class="metric-label">{{if $r.IsRunning}}{{$.T "Files processed"}}{{else}}{{$.T "Source files"}}{{end}}</span>
+      {{if $r.IsRunning}}
+      <strong>{{$r.FilesProcessed}}{{if gt $r.FilesTotal 0}} <span>/ {{$r.FilesTotal}}</span>{{end}}</strong>
+      <span class="metric-note">{{if $r.CountingFiles}}{{$.T "Still counting source files"}}{{else}}{{$.T "Reported by the active phase"}}{{end}}</span>
+      {{else if gt $r.FilesTotal 0}}
+      <strong>{{$r.FilesTotal}}</strong><span class="metric-note">{{$.T "Reported in the completion report"}}</span>
+      {{else}}
+      <strong class="muted">{{$.T "Not reported"}}</strong><span class="metric-note">{{$.T "Duplicati did not include a file count"}}</span>
+      {{end}}
+    </article>
+    <article class="metric-card">
+      <span class="metric-label">{{if $r.IsRunning}}{{$.T "Data processed"}}{{else}}{{$.T "Source size"}}{{end}}</span>
+      {{if $r.IsRunning}}
+      <strong>{{bytes $r.BytesProcessed}}{{if gt $r.BytesTotal 0}} <span>/ {{bytes $r.BytesTotal}}</span>{{end}}</strong>
+      <span class="metric-note">{{$.T "Source bytes processed"}}</span>
+      {{else if gt $r.BytesTotal 0}}
+      <strong>{{bytes $r.BytesTotal}}</strong><span class="metric-note">{{$.T "Source data reported by Duplicati"}}</span>
+      {{else}}
+      <strong class="muted">{{$.T "Not reported"}}</strong><span class="metric-note">{{$.T "Duplicati did not include a size"}}</span>
+      {{end}}
+    </article>
+    <article class="metric-card">
+      <span class="metric-label">{{$.T "Active transfers"}}</span>
+      <strong>{{$r.ActiveTransfers}}</strong>
+      <span class="metric-note">{{$r.BackendEvents}} {{$.T "backend events"}}</span>
+    </article>
+    <article class="metric-card">
+      <span class="metric-label">{{$.T "Reported storage"}}</span>
+      <strong>{{if gt $r.StorageBytes 0}}{{bytes $r.StorageBytes}}{{else}}—{{end}}</strong>
+      <span class="metric-note">{{$.T "Destination size at this run"}}</span>
+    </article>
+    <article class="metric-card">
+      <span class="metric-label">{{$.T "Uploaded"}}</span>
+      <strong>{{if gt $r.UploadedBytes 0}}{{bytes $r.UploadedBytes}}{{else}}—{{end}}</strong>
+      <span class="metric-note">{{$.T "Bytes sent to the destination"}}</span>
+    </article>
+    <article class="metric-card">
+      <span class="metric-label">{{$.T "Warnings / errors"}}</span>
+      <strong>{{$r.WarningsCount}} / {{$r.ErrorsCount}}</strong>
+      <span class="metric-note">{{$.T "Reported by Duplicati"}}</span>
+    </article>
+    <article class="metric-card">
+      <span class="metric-label">{{$.T "Available versions"}}</span>
+      <strong>{{if gt $r.AvailableCount 0}}{{$r.AvailableCount}}{{else if gt (len $r.AvailableVersions) 0}}{{len $r.AvailableVersions}}{{else}}—{{end}}</strong>
+      <span class="metric-note">{{$.T "As reported, not restore-tested"}}</span>
+    </article>
+  </section>
+
+  {{if or $r.Warnings $r.Errors}}
+  <div class="grid-two">
+    {{if $r.Warnings}}<section class="panel"><div class="panel-head"><div><h2>{{.T "job.warnings"}}</h2><p class="panel-sub">{{$r.WarningsCount}} {{$.T "reported"}}</p></div></div><pre class="log-output">{{range $r.Warnings}}{{.}}
+{{end}}</pre></section>{{end}}
+    {{if $r.Errors}}<section class="panel panel-warning"><div class="panel-head"><div><h2>{{.T "job.errors"}}</h2><p class="panel-sub">{{$r.ErrorsCount}} {{$.T "reported"}}</p></div></div><pre class="log-output">{{range $r.Errors}}{{.}}
+{{end}}</pre></section>{{end}}
+  </div>
+  {{end}}
+
+  {{if $r.AvailableVersions}}
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{.T "job.available_versions"}}</h2><p class="panel-sub">{{$.T "Restore points Duplicati reported in the log. DupliConsole does not verify that they can still be restored."}}</p></div></div>
+    <div class="version-list">{{range $r.AvailableVersions}}<span class="version-chip">{{.}}</span>{{end}}</div>
+  </section>
+  {{end}}
+
+  {{template "metricsPanel" .}}
+
+  <section class="panel" id="restore-tests">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "job.restore_tests"}}</h2>
+        <p class="panel-sub">{{$.T "Restore test verification for this backup job. The due date counts from the last passing test or when the console first saw the backup."}}</p>
+      </div>
+      {{if and .IsAdmin .RestoreStatus}}
+      <form method="post" action="{{.Base}}/machines/{{$r.MachineID}}/restore-test">
+        {{template "csrf" .}}
+        <input type="hidden" name="backup_id" value="{{$r.BackupID}}">
+        <input type="hidden" name="from" value="job">
+        <input type="hidden" name="run_id" value="{{$r.ID}}">
+        <button class="btn btn-secondary btn-sm" type="submit">{{$.T "Run restore test"}}</button>
+      </form>
+      {{end}}
+    </div>
+    {{if .RestoreStatus}}
+    {{$st := .RestoreStatus}}
+    <dl class="detail-grid">
+      <div><dt>{{$.T "Status"}}</dt><dd><span class="badge badge-{{$st.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{$st.StatusLabel}}</span></dd></div>
+      <div><dt>{{$.T "Policy"}}</dt><dd>{{if $st.HasPolicy}}{{$st.PolicyName}}{{else}}<span class="muted">{{$.T "No matching policy"}}</span>{{end}}</dd></div>
+      <div><dt>{{$.T "Last restore test"}}</dt><dd>{{if $st.HasTest}}<a href="{{.Base}}/restore-tests/{{$st.TestID}}">{{datetime $st.TestAt}}</a> <span class="muted">({{reltime $st.TestAt}})</span>{{else}}<span class="muted">{{$.T "Never tested"}}</span>{{end}}</dd></div>
+      <div><dt>{{$.T "Next due"}}</dt><dd>{{if $st.DueAt}}{{datetime $st.DueAt}}{{else}}<span class="muted">—</span>{{end}}</dd></div>
+      <div><dt>{{$.T "Last passing test"}}</dt><dd>{{if $st.LastPassAt}}{{datetime $st.LastPassAt}}{{else}}<span class="muted">{{$.T "None"}}</span>{{end}}</dd></div>
+    </dl>
+    {{end}}
+    {{if .RestoreTests}}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th scope="col">{{$.T "Ended"}}</th><th scope="col">{{$.T "Status"}}</th><th scope="col">{{$.T "Files"}}</th><th scope="col">{{$.T "Bytes restored"}}</th><th scope="col"></th></tr></thead>
+        <tbody>
+          {{range .RestoreTests}}
+          <tr>
+            <td data-label="Ended">{{datetime .EndedAt}}<span class="item-sub">{{reltime .EndedAt}}</span></td>
+            <td data-label="Status"><span class="badge badge-{{.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{.StatusLabel}}</span>{{if .StoppedEarly}} <span class="chip">{{$.T "Stopped early"}}</span>{{end}}</td>
+            <td data-label="Files" class="num">{{.FilesPassed}} / {{.FilesTested}} {{$.T "passed"}}{{if gt .FilesFailed 0}} · {{.FilesFailed}} {{$.T "failed"}}{{end}}</td>
+            <td data-label="Bytes restored" class="num">{{if gt .BytesRestored 0}}{{bytes .BytesRestored}}{{else}}—{{end}}</td>
+            <td class="cell-action"><a class="btn btn-secondary btn-sm" href="{{$.Base}}/restore-tests/{{.ID}}">{{$.T "Open report"}}</a></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <div class="empty-inline"><div><strong>{{$.T "No restore tests recorded for this backup"}}</strong><span>{{$.T "Results appear after the machine reports a restore test."}}</span></div></div>
+    {{end}}
+  </section>
+
+  {{if and .RuleSet .IsAdmin}}
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{.T "job.rule"}}</h2><p class="panel-sub">{{$.T "Applies to every run of this backup job on this machine."}}</p></div></div>
+    <form method="post" action="{{.Base}}/jobs/{{$r.ID}}/rule" class="form-stack">
+      {{template "csrf" .}}
+      <div class="field-row">
+        <label class="field"><span class="field-label">{{$.T "Minimum notification level"}}</span>
+          <select class="input select" name="notify_mode">
+            <option value=""{{if eq .Rule.NotifyMode ""}} selected{{end}}>{{$.T "Inherit machine default"}}</option>
+            <option value="off"{{if eq .Rule.NotifyMode "off"}} selected{{end}}>{{$.T "Off"}}</option>
+            <option value="info"{{if eq .Rule.NotifyMode "info"}} selected{{end}}>{{$.T "Info — every run"}}</option>
+            <option value="warning"{{if eq .Rule.NotifyMode "warning"}} selected{{end}}>{{$.T "Warning and above"}}</option>
+            <option value="error"{{if eq .Rule.NotifyMode "error"}} selected{{end}}>{{$.T "Error and above"}}</option>
+            <option value="critical"{{if eq .Rule.NotifyMode "critical"}} selected{{end}}>{{$.T "Critical only"}}</option>
+          </select>
+        </label>
+        <label class="field"><span class="field-label">{{$.T "Expected every (min)"}}</span><input class="input" type="number" name="schedule_minutes" min="0" max="43200" value="{{.Rule.ScheduleMinutes}}"></label>
+        <label class="field"><span class="field-label">{{$.T "Tolerance (min)"}}</span><input class="input" type="number" name="tolerance_minutes" min="0" max="10080" value="{{.Rule.ToleranceMinutes}}"></label>
+      </div>
+      <div class="field-row">
+        <label class="field grow"><span class="field-label">{{$.T "Weekday schedule (optional)"}}</span><input class="input mono" type="text" name="schedule_days" maxlength="64" value="{{.Rule.ScheduleDays}}" placeholder="{{$.T "Mon,Tue,Wed,Thu,Fri"}}"><span class="field-hint">{{$.T "When set with a time, overdue checks use the next allowed weekday instead of the interval."}}</span></label>
+        <label class="field"><span class="field-label">{{$.T "Time (UTC)"}}</span><input class="input" type="time" name="schedule_time" value="{{.Rule.ScheduleTime}}"></label>
+      </div>
+      <div class="field-row">
+        <label class="field grow"><span class="field-label">{{$.T "Destination email override"}}</span><input class="input" type="text" name="email_to" value="{{.Rule.EmailTo}}" placeholder="{{$.T "Leave empty to inherit machine or console recipients"}}"></label>
+        <label class="field grow"><span class="field-label">{{$.T "ntfy topic override"}}</span><input class="input" type="text" name="ntfy_topic" value="{{.Rule.NtfyTopic}}" maxlength="64" placeholder="{{$.T "Leave empty to inherit"}}"></label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span class="field-label">{{$.T "Changed files threshold"}}</span><input class="input" type="number" name="modified_files_threshold" min="0" max="1000000000" value="{{.Rule.ModifiedFilesThreshold}}" step="1"></label>
+        <label class="field"><span class="field-label">{{$.T "Slow backup threshold (%)"}}</span><input class="input" type="number" name="duration_alert_percent" min="0" max="500" value="{{.Rule.DurationAlertPercent}}" step="1"></label>
+      </div>
+      <p class="field-hint">{{$.T "Changed files = modified + added + deleted reported by Duplicati. Slow backup alerts when the latest duration exceeds the previous average by this percentage. Use 0 to disable either check. Levels: info = clean success, warning = warnings/overdue/offline, error = failed backup, critical = Fatal result. Set interval to 0 to disable overdue alerts."}}</p>
+      <div><button class="btn btn-secondary" type="submit">{{$.T "Save rule"}}</button></div>
+    </form>
+  </section>
+  {{end}}
+
+  <div class="grid-two">
+    <section class="panel">
+      <div class="panel-head"><div><h2>{{.T "job.run_details"}}</h2><p class="panel-sub">{{$.T "Identity and timing from activity and completion reports"}}</p></div><div class="panel-actions"><a class="panel-link" href="{{.Base}}/export/runs/{{$r.ID}}.json">{{$.T "Download JSON"}}</a><a class="panel-link" href="{{.Base}}/export/runs/{{$r.ID}}.csv">CSV</a>{{if .IsAdmin}}<form method="post" action="{{.Base}}/jobs/{{$r.ID}}/delete" data-confirm="{{$.T "Delete this run from console history? Its alerts are removed too; Duplicati backup data is not touched."}}">{{template "csrf" .}}<button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Delete run"}}</button></form>{{end}}</div></div>
+      <dl class="detail-grid">
+        <div><dt>{{$.T "Backup job"}}</dt><dd>{{default $r.BackupName "—"}}</dd></div>
+        <div><dt>{{$.T "Backup ID"}}</dt><dd class="mono">{{default $r.BackupID "—"}}</dd></div>
+        <div><dt>{{$.T "Machine"}}</dt><dd><a href="{{$r.MachineHref}}">{{default $r.MachineName "Unknown machine"}}</a></dd></div>
+        <div><dt>{{$.T "Operation"}}</dt><dd>{{default $r.Operation "—"}}</dd></div>
+        <div><dt>{{$.T "Parsed result"}}</dt><dd>{{if $r.Result}}<span class="result-text">{{$r.Result}}</span>{{else}}<span class="muted">{{$.T "Not reported yet"}}</span>{{end}}</dd></div>
+        <div><dt>{{$.T "Run ID"}}</dt><dd class="mono">{{$r.ID}}</dd></div>
+        <div><dt>{{$.T "Started"}}</dt><dd>{{datetime $r.StartedAt}}</dd></div>
+        <div><dt>{{$.T "Ended"}}</dt><dd>{{if $r.EndedAt}}{{datetime $r.EndedAt}}{{else}}<span class="muted">{{$.T "Not yet"}}</span>{{end}}</dd></div>
+        <div><dt>{{$.T "Duration"}}</dt><dd>{{$r.Duration}}</dd></div>
+        <div><dt>{{$.T "Last update"}}</dt><dd>{{datetime $r.UpdatedAt}} <span class="muted">({{reltime $r.UpdatedAt}})</span></dd></div>
+      </dl>
+    </section>
+
+    <section class="panel">
+      {{if $r.IsRunning}}
+      <div class="panel-head"><div><h2>{{.T "job.current_progress"}}</h2><p class="panel-sub">{{$.T "Most recent snapshot from the running operation"}}</p></div></div>
+      <dl class="detail-grid">
+        <div><dt>{{$.T "Phase"}}</dt><dd>{{default $r.Phase "Not reported"}}</dd></div>
+        <div><dt>{{$.T "Progress"}}</dt><dd>{{$r.ProgressPct}}%</dd></div>
+        <div><dt>{{$.T "Files"}}</dt><dd>{{$r.FilesProcessed}} {{$.T "processed"}}{{if gt $r.FilesTotal 0}} {{$.T "of"}} {{$r.FilesTotal}}{{end}}</dd></div>
+        <div><dt>{{$.T "Bytes"}}</dt><dd>{{bytes $r.BytesProcessed}} {{$.T "processed"}}{{if gt $r.BytesTotal 0}} {{$.T "of"}} {{bytes $r.BytesTotal}}{{end}}</dd></div>
+        <div><dt>{{$.T "Current file"}}</dt><dd>{{if $r.CurrentFile}}<span class="mono small">{{$r.CurrentFile}}</span>{{else}}<span class="muted">{{$.T "Not reported (paths are redacted by default)"}}</span>{{end}}</dd></div>
+        <div><dt>{{$.T "File offset"}}</dt><dd>{{if gt $r.CurrentFileOffset 0}}{{bytes $r.CurrentFileOffset}}{{else}}—{{end}}</dd></div>
+        <div><dt>{{$.T "Counting files"}}</dt><dd>{{if $r.CountingFiles}}{{$.T "Yes"}}{{else}}{{$.T "No"}}{{end}}</dd></div>
+        <div><dt>{{$.T "Active transfers"}}</dt><dd>{{$r.ActiveTransfers}}</dd></div>
+      </dl>
+      {{else}}
+      <div class="panel-head"><div><h2>{{.T "job.final_report"}}</h2><p class="panel-sub">{{$.T "Values from the completion report. A completed run has no live file or transfer progress."}}</p></div></div>
+      <dl class="detail-grid">
+        <div><dt>{{$.T "Phase"}}</dt><dd>{{default $r.Phase "Complete"}}</dd></div>
+        <div><dt>{{$.T "Result"}}</dt><dd>{{if $r.Result}}{{$r.Result}}{{else}}{{$r.StatusLabel}}{{end}}</dd></div>
+        <div><dt>{{$.T "Source files"}}</dt><dd>{{if gt $r.FilesTotal 0}}{{$r.FilesTotal}}{{else}}<span class="muted">{{$.T "Not reported"}}</span>{{end}}</dd></div>
+        <div><dt>{{$.T "Source size"}}</dt><dd>{{if gt $r.BytesTotal 0}}{{bytes $r.BytesTotal}}{{else}}<span class="muted">{{$.T "Not reported"}}</span>{{end}}</dd></div>
+        <div><dt>{{$.T "Storage reported"}}</dt><dd>{{if gt $r.StorageBytes 0}}{{bytes $r.StorageBytes}}{{else}}<span class="muted">{{$.T "Not reported"}}</span>{{end}}</dd></div>
+        <div><dt>{{$.T "Uploaded"}}</dt><dd>{{if gt $r.UploadedBytes 0}}{{bytes $r.UploadedBytes}}{{else}}<span class="muted">{{$.T "Not reported"}}</span>{{end}}</dd></div>
+        <div><dt>{{$.T "Warnings / errors"}}</dt><dd>{{$r.WarningsCount}} / {{$r.ErrorsCount}}</dd></div>
+        <div><dt>{{$.T "Available versions"}}</dt><dd>{{if gt $r.AvailableCount 0}}{{$r.AvailableCount}}{{else if gt (len $r.AvailableVersions) 0}}{{len $r.AvailableVersions}}{{else}}<span class="muted">{{$.T "Not reported"}}</span>{{end}}</dd></div>
+      </dl>
+      {{end}}
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "job.operation_log"}}</h2>
+        <p class="panel-sub">{{if gt (len $r.CompletionLogs) 0}}{{$.T "Log lines from the completion report"}}{{else if gt (len $r.RecentLogs) 0}}{{$.T "Most recent lines from the latest activity snapshot"}}{{else}}{{$.T "No log lines were included in the reports"}}{{end}}</p>
+      </div>
+    </div>
+    {{if $r.Logs}}
+    <pre class="log-output" tabindex="0" aria-label="{{$.T "Operation log lines"}}">{{range $r.Logs}}{{.}}
+{{end}}</pre>
+    {{else}}
+    <div class="empty-inline"><span class="empty-icon-sm">{{template "icon-events"}}</span><div><strong>{{$.T "No log output"}}</strong><span>{{$.T "Duplicati includes log lines only when the report contains them."}}</span></div></div>
+    {{end}}
+  </section>
+</div>
+{{end}}

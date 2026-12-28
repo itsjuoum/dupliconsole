@@ -1,0 +1,133 @@
+{{define "content"}}
+<nav class="page-tabs" aria-label="{{$.T "Machine management"}}">
+  <a href="{{.Base}}/machines">{{$.T "Machines"}}</a>
+  {{if not .Confidential}}<a href="{{.Base}}/configs">{{$.T "Configurations"}}</a>{{end}}
+  <a class="is-active" href="{{.Base}}/links" aria-current="page">{{$.T "Links"}}</a>
+</nav>
+
+{{if .NewLinkURL}}
+<section class="panel token-reveal" aria-labelledby="new-link-title">
+  <div class="token-reveal-head">
+    <span class="stat-icon stat-icon-success">{{template "icon-check"}}</span>
+    <div>
+      <h2 id="new-link-title">{{$.T "Registration link ready:"}} {{.NewLinkLabel}}</h2>
+      <p>{{$.T "The token in this URL is encrypted at rest and can be copied again from the table below while the link is active."}}</p>
+    </div>
+  </div>
+  <div class="copy-field copy-field-strong">
+    <input class="input mono" id="new-link-url" type="text" readonly value="{{.NewLinkURL}}" aria-label="{{$.T "Registration link"}}">
+    <button class="btn btn-primary" type="button" data-copy-target="#new-link-url">{{template "icon-copy"}}<span>{{$.T "Copy link"}}</span></button>
+  </div>
+  <p class="panel-note">{{$.T "Pass this URL to"}} <code>duplicati-agent run --agent-registration-url "…"</code>. A link that requires approval creates a pending machine instead of enrolling immediately.</p>
+</section>
+{{end}}
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "Create registration link"}}</h2>
+      <p class="panel-sub">{{$.T "Reusable links with an expiry, an optional use limit and optional administrator approval. Revoking a link rejects future registrations immediately."}}</p>
+    </div>
+  </div>
+  <form method="post" action="{{.Base}}/links" class="form-stack">
+    {{template "csrf" .}}
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Link label"}}</span><input class="input" type="text" name="label" maxlength="80" placeholder="{{$.T "e.g. Office rollout"}}" required></label>
+      <label class="field"><span class="field-label">{{$.T "Valid for"}}</span>
+        <select class="input select" name="expiry_hours">
+          <option value="1">{{$.T "1 hour"}}</option>
+          <option value="6">{{$.T "6 hours"}}</option>
+          <option value="24" selected>{{$.T "24 hours"}}</option>
+          <option value="168">{{$.T "7 days"}}</option>
+          <option value="720">{{$.T "30 days"}}</option>
+          <option value="8760">{{$.T "1 year"}}</option>
+        </select>
+      </label>
+      <label class="field"><span class="field-label">{{$.T "Use limit"}}</span>
+        <select class="input select" name="max_uses">
+          <option value="0" selected>{{$.T "Unlimited until expiry"}}</option>
+          <option value="1">{{$.T "1 machine"}}</option>
+          <option value="5">{{$.T "5 machines"}}</option>
+          <option value="10">{{$.T "10 machines"}}</option>
+          <option value="25">{{$.T "25 machines"}}</option>
+          <option value="100">{{$.T "100 machines"}}</option>
+        </select>
+      </label>
+    </div>
+    <label class="check-field"><input type="checkbox" name="requires_approval" value="1" checked><span>{{$.T "Require administrator approval for each machine"}}</span></label>
+    {{if and (not .Confidential) .Configs}}
+    <details class="disclosure">
+      <summary>{{$.T "Select configs to apply to this connection"}}</summary>
+      <div class="grant-grid">
+        <fieldset class="grant-card">
+          <legend>{{$.T "Backup configurations"}}</legend>
+          {{range .Configs}}
+          <label class="check-field"><input type="checkbox" name="config_ids" value="{{.ID}}"><span>{{.Name}}</span></label>
+          {{end}}
+        </fieldset>
+      </div>
+      <p class="field-hint">{{$.T "The configurations are assigned when a machine registers with this link. Changing them later does not change machines that already registered."}}</p>
+    </details>
+    {{end}}
+    <div><button class="btn btn-primary" type="submit">{{template "icon-plus"}}<span>{{$.T "Create link"}}</span></button></div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "Registration links"}} <span class="count-pill">{{len .Links}}</span></h2>
+      <p class="panel-sub">{{$.T "Copy a link for deployment or revoke it when onboarding is finished. Single-use tokens from Settings appear here as one-machine links."}}</p>
+    </div>
+  </div>
+  {{if .Links}}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">{{$.T "Label"}}</th><th scope="col">{{$.T "Mode"}}</th><th scope="col">{{$.T "Configs"}}</th><th scope="col">{{$.T "Uses"}}</th><th scope="col">{{$.T "Expires"}}</th><th scope="col">{{$.T "Status"}}</th><th scope="col">{{$.T "Registration URL"}}</th><th scope="col"></th></tr></thead>
+      <tbody>
+        {{range .Links}}
+        {{$link := .}}
+        <tr>
+          <td data-label="Label"><strong>{{.Label}}</strong><span class="item-sub">{{$.T "Created"}} {{reltime .CreatedAt}}{{if .UsedAt}} {{$.T "· last use"}} {{reltime .UsedAt}}{{end}}</span></td>
+          <td data-label="Mode"><span class="chip">{{.ModeLabel}}</span></td>
+          <td data-label="Configs">
+            {{if .ConfigNames}}<span class="small">{{.ConfigNames}}</span>{{else}}<span class="muted">{{$.T "None"}}</span>{{end}}
+            {{if and (not $.Confidential) $.Configs}}
+            <details class="disclosure">
+              <summary>{{$.T "Edit configs"}}</summary>
+              <form method="post" action="{{$.Base}}/links/{{.ID}}/configs" class="form-stack">
+                {{template "csrf" $}}
+                {{range $.Configs}}
+                <label class="check-field"><input type="checkbox" name="config_ids" value="{{.ID}}"{{if index $link.ConfigIDs .ID}} checked{{end}}><span>{{.Name}}</span></label>
+                {{end}}
+                <div><button class="btn btn-secondary btn-sm" type="submit">{{$.T "Save configs"}}</button></div>
+              </form>
+            </details>
+            {{end}}
+          </td>
+          <td data-label="Uses" class="num">{{.UsesLabel}}</td>
+          <td data-label="Expires">{{dateonly .ExpiresAt}}<span class="item-sub">{{reltime .ExpiresAt}}</span></td>
+          <td data-label="Status"><span class="badge badge-{{.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{.Status}}</span></td>
+          <td data-label="Registration URL">
+            {{if .URL}}
+            <div class="copy-field link-copy"><input class="input mono" id="link-url-{{.ID}}" type="text" readonly value="{{.URL}}" aria-label="Registration URL for {{.Label}}"><button class="btn btn-secondary btn-sm" type="button" data-copy-target="#link-url-{{.ID}}">{{template "icon-copy"}}<span>{{$.T "Copy"}}</span></button></div>
+            {{else}}<span class="muted">{{$.T "Not stored — shown only when created"}}</span>{{end}}
+          </td>
+          <td class="cell-action">
+            {{if .Encrypted}}<a class="btn btn-secondary btn-sm" href="{{$.Base}}/links/{{.ID}}/preload.json">{{$.T "preload.json"}}</a>{{end}}
+            {{if .CanRevoke}}<form method="post" action="{{$.Base}}/links/{{.ID}}/revoke" data-confirm="Revoke registration link {{.Label}}? Future registrations using it will be rejected.">{{template "csrf" $}}<button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Revoke"}}</button></form>{{end}}
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <div class="empty-state compact">
+    <span class="empty-icon">{{template "icon-machines"}}</span>
+    <h3>{{$.T "No registration links yet"}}</h3>
+    <p>{{$.T "Create a link above to onboard machines with or without approval. Unique one-time tokens can still be created in Settings."}}</p>
+  </div>
+  {{end}}
+</section>
+{{end}}

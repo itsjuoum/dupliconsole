@@ -1,0 +1,150 @@
+{{define "statusBadge"}}<span class="badge badge-{{.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{.StatusLabel}}</span>{{end}}
+
+{{define "runTable"}}
+<div class="table-wrap">
+  <table class="data-table run-table{{range .HiddenColumns}} hide-col-{{.}}{{end}}">
+    <thead>
+      <tr>
+        <th scope="col" class="col-status">{{.T "common.status"}}</th>
+        <th scope="col" class="col-backup">{{.T "common.backup_job"}}</th>
+        <th scope="col" class="col-machine">{{.T "common.machine"}}</th>
+        <th scope="col" class="col-started">{{.T "common.started"}}</th>
+        <th scope="col" class="col-duration">{{.T "common.duration"}}</th>
+        <th scope="col" class="col-storage">{{.T "common.storage"}}</th>
+        <th scope="col" class="col-uploaded">{{.T "common.uploaded"}}</th>
+        <th scope="col" class="col-warnings">{{.T "common.warnings_errors"}}</th>
+        <th scope="col" class="col-result">{{.T "common.result"}}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Runs}}
+      <tr>
+        <td data-label="Status" class="col-status">
+          <a class="status-link" href="{{.Href}}">{{template "statusBadge" .}}</a>
+          {{if .IsRunning}}<div class="table-progress"><progress max="100" value="{{.ProgressPct}}">{{.ProgressPct}}%</progress><span>{{.ProgressPct}}%</span></div>{{end}}
+        </td>
+        <td data-label="Backup job" class="col-backup">
+          <a class="item-title" href="{{.Href}}">{{default .BackupName .BackupID}}</a>
+          <span class="item-sub mono">{{clip .BackupID 30}}</span>
+        </td>
+        <td data-label="Machine" class="col-machine"><a class="link-subtle" href="{{.MachineHref}}">{{default .MachineName "Unknown machine"}}</a></td>
+        <td data-label="Started" class="col-started"><time datetime="{{.StartedAt.Format "2006-01-02T15:04:05Z07:00"}}" title="{{datetime .StartedAt}}">{{reltime .StartedAt}}</time></td>
+        <td data-label="Duration" class="num col-duration">{{.Duration}}</td>
+        <td data-label="Storage" class="num col-storage">{{if gt .StorageBytes 0}}{{bytes .StorageBytes}}{{else}}<span class="muted">—</span>{{end}}</td>
+        <td data-label="Uploaded" class="num col-uploaded">{{if gt .UploadedBytes 0}}{{bytes .UploadedBytes}}{{else}}<span class="muted">—</span>{{end}}</td>
+        <td data-label="Warnings / errors" class="num col-warnings">{{if or (gt .WarningsCount 0) (gt .ErrorsCount 0)}}{{$r := .}}{{$r.WarningsCount}} / {{$r.ErrorsCount}}{{else}}<span class="muted">—</span>{{end}}</td>
+        <td data-label="Result" class="col-result">{{if .Result}}<span class="result-text">{{.Result}}</span>{{else if .IsRunning}}<span class="muted">{{$.T "In progress"}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="9"><div class="empty-inline">{{.T "run.no_runs"}}</div></td></tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{end}}
+
+{{define "eventFeed"}}
+<ol class="event-feed">
+  {{range .}}
+  <li class="event-item">
+    <span class="event-marker level-{{.LevelClass}}" aria-hidden="true"></span>
+    <div class="event-body">
+      <p class="event-message">{{.Message}}</p>
+      <div class="event-meta">
+        <span class="chip">{{.CategoryLabel}}</span>
+        {{if .MachineName}}<a class="link-subtle" href="{{.MachineHref}}">{{.MachineName}}</a>{{end}}
+        <time datetime="{{.Time.Format "2006-01-02T15:04:05Z07:00"}}" title="{{datetime .Time}}">{{reltime .Time}}</time>
+      </div>
+    </div>
+  </li>
+  {{end}}
+</ol>
+{{end}}
+
+{{define "metricsPanel"}}
+<section class="panel chart-panel" aria-labelledby="health-title">
+  <div class="panel-head">
+    <div>
+      <h2 id="health-title">{{$.T "Backup operations"}}</h2>
+      <p class="panel-sub">{{$.T "Reported backup data. Empty days stay empty; hover or focus a bar or point for its exact value."}}</p>
+    </div>
+    <nav class="range-switch" aria-label="{{$.T "Chart time range"}}">
+      <a class="{{if eq .RangeDays 7}}is-active{{end}}" href="{{.ChartURL}}?range=7">7d</a>
+      <a class="{{if eq .RangeDays 14}}is-active{{end}}" href="{{.ChartURL}}?range=14">14d</a>
+      <a class="{{if eq .RangeDays 30}}is-active{{end}}" href="{{.ChartURL}}?range=30">30d</a>
+      <a class="{{if eq .RangeDays 90}}is-active{{end}}" href="{{.ChartURL}}?range=90">90d</a>
+    </nav>
+  </div>
+  <div class="metrics-overview">
+    <div class="success-card">
+      <p class="metric-label">{{$.T "Success rate ·"}} {{.Metrics.DaysLabel}}</p>
+      {{if gt .Metrics.Total 0}}
+      <p class="success-rate">{{.Metrics.SuccessRate}}<span>%</span></p>
+      <progress class="progress success-progress" max="100" value="{{.Metrics.SuccessRate}}" aria-label="{{.Metrics.Success}} successful, {{.Metrics.Warning}} with warnings, {{.Metrics.Failed}} failed">{{.Metrics.SuccessRate}}%</progress>
+      <div class="success-legend">
+        <span><i class="legend-dot dot-success"></i>{{.Metrics.Success}} {{$.T "clean"}}</span>
+        <span><i class="legend-dot dot-warning"></i>{{.Metrics.Warning}} {{$.T "warnings"}}</span>
+        <span><i class="legend-dot dot-failed"></i>{{.Metrics.Failed}} {{$.T "failed"}}</span>
+      </div>
+      {{else}}
+      <p class="success-rate muted">—</p>
+      <p class="panel-note">{{$.T "No completed backup runs in this window."}}</p>
+      {{end}}
+      <dl class="chart-totals">
+        <div><dt>{{$.T "Reported storage"}}</dt><dd>{{bytes .Metrics.TotalStorage}}</dd></div>
+        <div><dt>{{$.T "Uploaded in window"}}</dt><dd>{{bytes .Metrics.TotalUploaded}}</dd></div>
+      </dl>
+    </div>
+    <article class="chart-card chart-card-feature">
+      <div class="chart-head">
+        <div><strong>{{.Metrics.OutcomeChart.Title}}</strong><span>{{.Metrics.OutcomeChart.Subtitle}}</span></div>
+        <span class="chart-summary">{{.Metrics.OutcomeChart.Summary}}</span>
+      </div>
+      {{if .Metrics.OutcomeChart.HasData}}
+      <svg class="bar-chart" viewBox="0 0 360 88" role="img" aria-label="{{.Metrics.OutcomeChart.Title}}">
+        <line x1="6" y1="24" x2="354" y2="24" class="chart-gridline"></line>
+        <line x1="6" y1="52" x2="354" y2="52" class="chart-gridline"></line>
+        <line x1="6" y1="80" x2="354" y2="80" class="chart-axis"></line>
+        {{range .Metrics.OutcomeChart.Bars}}<rect x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}" rx="1.5" tabindex="0" role="img" aria-label="{{.Title}}" data-chart-label="{{.Label}}" data-chart-value="{{.Display}}" class="chart-bar {{.Class}}"><title>{{.Title}}</title></rect>{{end}}
+      </svg>
+      <div class="success-legend">
+        <span><i class="legend-dot dot-success"></i>{{$.T "Success"}}</span>
+        <span><i class="legend-dot dot-warning"></i>{{$.T "Warning"}}</span>
+        <span><i class="legend-dot dot-failed"></i>{{$.T "Failed"}}</span>
+      </div>
+      {{else}}<div class="chart-empty">{{$.T "No completed runs in this range"}}</div>{{end}}
+      <div class="chart-range"><span>{{.Metrics.DaysLabel}} {{$.T "ago"}}</span><span>{{$.T "Today"}}</span></div>
+    </article>
+  </div>
+  <div class="chart-grid">
+    {{range .Metrics.Charts}}
+    <article class="chart-card">
+      <div class="chart-head">
+        <div><strong>{{.Title}}</strong><span>{{.Subtitle}}</span></div>
+        <span class="chart-summary">{{.Summary}}</span>
+      </div>
+      {{if .HasData}}
+        {{if eq .Kind "bar"}}
+        <svg class="bar-chart" viewBox="0 0 360 88" role="img" aria-label="{{.Title}}">
+          <line x1="6" y1="24" x2="354" y2="24" class="chart-gridline"></line>
+          <line x1="6" y1="52" x2="354" y2="52" class="chart-gridline"></line>
+          <line x1="6" y1="80" x2="354" y2="80" class="chart-axis"></line>
+          {{range .Bars}}{{if gt .H 0}}<rect x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}" rx="1.5" tabindex="0" role="img" aria-label="{{.Title}}" data-chart-label="{{.Label}}" data-chart-value="{{.Display}}" class="chart-bar {{.Class}}"><title>{{.Title}}</title></rect>{{end}}{{end}}
+        </svg>
+        {{else}}
+        <svg class="line-chart" viewBox="0 0 360 88" role="img" aria-label="{{.Title}}">
+          <line x1="6" y1="24" x2="354" y2="24" class="chart-gridline"></line>
+          <line x1="6" y1="52" x2="354" y2="52" class="chart-gridline"></line>
+          <line x1="6" y1="80" x2="354" y2="80" class="chart-axis"></line>
+          {{if eq .Kind "area"}}<path d="{{.Area}}" class="area-fill"></path>{{end}}
+          <polyline points="{{.Line}}" class="line-series line-primary"></polyline>
+          {{range .Points}}<circle cx="{{.X}}" cy="{{.Y}}" r="3.2" class="chart-point {{.Class}}" tabindex="0" role="img" aria-label="{{.Title}}" data-chart-label="{{.Label}}" data-chart-value="{{.Display}}"><title>{{.Title}}</title></circle>{{end}}
+        </svg>
+        {{end}}
+      {{else}}<div class="chart-empty">{{$.T "No data in this range"}}</div>{{end}}
+      <div class="chart-range"><span>{{$.Metrics.DaysLabel}} {{$.T "ago"}}</span><span>{{$.T "Today"}}</span></div>
+    </article>
+    {{end}}
+  </div>
+</section>
+{{end}}

@@ -1,0 +1,32 @@
+{{define "content"}}
+<section class="auth-card" aria-labelledby="auth-title">
+  <a class="auth-brand" href="{{.Base}}/">
+    <img src="{{.Base}}/static/logo.svg" alt="" width="44" height="44">
+    <span class="auth-brand-text"><span class="brand-name">DupliConsole</span><span class="brand-sub">{{$.T "Backup operations"}}</span></span>
+  </a>
+  <div class="auth-heading">
+    <span class="eyebrow">{{.T "Two-factor authentication"}}</span>
+    <h1 id="auth-title">{{.T "Verify your sign-in"}}</h1>
+    <p>{{.T "Enter the 6-digit code from your authenticator app, or use a recovery code."}}</p>
+  </div>
+  {{if .Error}}<div class="alert alert-error" role="alert">{{template "icon-alert"}}<span>{{.T .Error}}</span></div>{{end}}
+  {{if .TOTPEnabled}}
+  <form method="post" action="{{.Base}}/login/2fa" class="form-stack">
+    <label class="field">
+      <span class="field-label">{{.T "Authentication or recovery code"}}</span>
+      <input class="input mono" type="text" name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required autofocus>
+    </label>
+    <button class="btn btn-primary btn-block btn-lg" type="submit">{{.T "Verify"}}</button>
+  </form>
+  {{end}}
+  {{if .WebAuthnEnabled}}
+  {{if .TOTPEnabled}}<div class="auth-divider"><span>{{.T "login.or"}}</span></div>{{end}}
+  <button class="btn btn-secondary btn-block btn-lg" type="button" data-webauthn-login data-begin-url="{{.Base}}/login/2fa/webauthn/begin" data-finish-url="{{.Base}}/login/2fa/webauthn/finish">{{template "icon-shield"}}<span>{{.T "Use passkey or security key"}}</span></button>
+  {{end}}
+  <div class="alert alert-error" role="alert" data-webauthn-error hidden>{{template "icon-alert"}}<span></span></div>
+  <form method="post" action="{{.Base}}/login/2fa/cancel">
+    <button class="btn btn-quiet btn-block" type="submit">{{.T "Cancel"}}</button>
+  </form>
+  <p class="auth-foot">{{template "icon-lock"}}<span>{{.T "login.foot"}}</span></p>
+</section>
+{{end}}

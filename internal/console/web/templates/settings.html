@@ -1,0 +1,814 @@
+{{define "content"}}
+<div class="settings-layout">
+<nav class="settings-nav" aria-label="{{$.T "Settings sections"}}">
+  <div class="settings-nav-group">
+    <span class="nav-label">{{$.T "Delivery"}}</span>
+    <a href="#group-notifications">{{$.T "Group defaults"}}</a>
+    <a href="#notifications">{{$.T "Notifications"}}</a>
+    <a href="#webhooks">{{$.T "Webhooks"}}</a>
+    <a href="#psa">{{$.T "PSA tickets"}}</a>
+    <a href="#daily-summary">{{$.T "Daily summary"}}</a>
+  </div>
+  <div class="settings-nav-group">
+    <span class="nav-label">{{$.T "Agents & access"}}</span>
+    <a href="#enrollment">{{$.T "Enrollment"}}</a>
+    <a href="#direct-import">{{$.T "Direct import"}}</a>
+    <a href="#api-keys">{{$.T "API keys"}}</a>
+    <a href="#integration-keys">{{$.T "Integration keys"}}</a>
+    <a href="#sso">{{$.T "Single sign-on"}}</a>
+    <a href="#allowlists">{{$.T "Allowlists"}}</a>
+  </div>
+  <div class="settings-nav-group">
+    <span class="nav-label">{{$.T "System & data"}}</span>
+    <a href="#retention">{{$.T "Retention"}}</a>
+    <a href="#confidential">{{$.T "Confidential mode"}}</a>
+    <a href="#database">{{$.T "Database"}}</a>
+    <a href="#console-version">{{$.T "DupliConsole version"}}</a>
+    <a href="#version">{{$.T "Duplicati updates"}}</a>
+    <a href="#registration">{{$.T "Registration"}}</a>
+  </div>
+</nav>
+<div class="settings-sections">
+<section class="panel" id="group-notifications">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "settings.group_defaults"}}</h2>
+      <p class="panel-sub">{{$.T "Overrides for machines in a group, between the console default and machine overrides. Empty fields inherit; machine and job rules override the group."}}</p>
+    </div>
+  </div>
+  {{if .GroupNotify}}
+  {{$root := .}}
+  {{range .GroupNotify}}
+  <form method="post" action="{{$root.Base}}/settings/group-notifications" class="field-row">
+    {{template "csrf" $root}}
+    <input type="hidden" name="group_name" value="{{.GroupName}}">
+    <label class="field"><span class="field-label">{{$.T "Group"}}</span><strong>{{.GroupName}}</strong></label>
+    <label class="field"><span class="field-label">{{$.T "Minimum level"}}</span>
+      <select class="input select" name="notify_level">
+        <option value=""{{if eq .NotifyLevel ""}} selected{{end}}>{{$.T "Inherit console default"}}</option>
+        <option value="off"{{if eq .NotifyLevel "off"}} selected{{end}}>{{$.T "Off"}}</option>
+        <option value="info"{{if eq .NotifyLevel "info"}} selected{{end}}>{{$.T "Info — every run"}}</option>
+        <option value="warning"{{if eq .NotifyLevel "warning"}} selected{{end}}>{{$.T "Warning and above"}}</option>
+        <option value="error"{{if eq .NotifyLevel "error"}} selected{{end}}>{{$.T "Error and above"}}</option>
+        <option value="critical"{{if eq .NotifyLevel "critical"}} selected{{end}}>{{$.T "Critical only"}}</option>
+      </select>
+    </label>
+    <label class="field grow"><span class="field-label">{{$.T "Email recipients"}}</span><input class="input" type="text" name="email_to" value="{{.EmailTo}}" placeholder="{{$.T "Leave empty to inherit"}}"></label>
+    <label class="field"><span class="field-label">{{$.T "ntfy topic"}}</span><input class="input" type="text" name="ntfy_topic" value="{{.NtfyTopic}}" maxlength="64" placeholder="{{$.T "Leave empty to inherit"}}"></label>
+    <div class="filter-actions"><button class="btn btn-secondary btn-sm" type="submit">{{$.T "Save group"}}</button></div>
+  </form>
+  {{end}}
+  {{else}}
+  <p class="panel-note">{{$.T "Assign machines to a group on each machine page to configure group notification defaults here."}}</p>
+  {{end}}
+</section>
+
+{{if .NewWebhookSecret}}
+<section class="panel token-reveal" aria-labelledby="new-webhook-secret-title">
+  <div class="token-reveal-head">
+    <span class="stat-icon stat-icon-success">{{template "icon-check"}}</span>
+    <div>
+      <h2 id="new-webhook-secret-title">{{$.T "Webhook signing secret ready:"}} {{.NewWebhookLabel}}</h2>
+      <p>{{$.T "This secret is shown only once. Receivers verify"}} <code>X-Duplicati-Signature: t=&lt;unix&gt;,v1=&lt;hex&gt;</code> using HMAC-SHA256 of <code>&lt;timestamp&gt;.&lt;raw body&gt;</code>.</p>
+    </div>
+  </div>
+  <div class="copy-field copy-field-strong">
+    <input class="input mono" id="new-webhook-secret" type="text" readonly value="{{.NewWebhookSecret}}" aria-label="{{$.T "Webhook signing secret"}}">
+    <button class="btn btn-primary" type="button" data-copy-target="#new-webhook-secret">{{template "icon-copy"}}<span>{{$.T "Copy secret"}}</span></button>
+  </div>
+</section>
+{{end}}
+
+{{if .NewAPIKey}}
+<section class="panel token-reveal" aria-labelledby="new-api-key-title">
+  <div class="token-reveal-head">
+    <span class="stat-icon stat-icon-success">{{template "icon-check"}}</span>
+    <div>
+      <h2 id="new-api-key-title">{{$.T "API key ready:"}} {{.NewAPIKeyLabel}}</h2>
+      <p>{{$.T "This key is shown only once. Use it as"}} <code>?api_key=…</code> or <code>Authorization: Bearer …</code> on read and/or upload APIs according to its scope.</p>
+    </div>
+  </div>
+  <div class="copy-field copy-field-strong">
+    <input class="input mono" id="new-api-key" type="text" readonly value="{{.NewAPIKey}}" aria-label="{{$.T "API key"}}">
+    <button class="btn btn-primary" type="button" data-copy-target="#new-api-key">{{template "icon-copy"}}<span>{{$.T "Copy key"}}</span></button>
+  </div>
+  <p class="panel-note">{{$.T "Widget example:"}} <code>{{.Base}}/api/summary?api_key=YOUR_READ_KEY</code>. Read keys cannot change settings, acknowledge alerts or start backups.</p>
+</section>
+{{end}}
+
+{{if .NewTokenURL}}
+<section class="panel token-reveal" aria-labelledby="new-token-title">
+  <div class="token-reveal-head">
+    <span class="stat-icon stat-icon-success">{{template "icon-check"}}</span>
+    <div>
+      <h2 id="new-token-title">{{$.T "Enrollment URL ready:"}} {{.NewTokenLabel}}</h2>
+      <p>{{$.T "This URL contains a single-use token. It is shown only once and expires at the time listed in the table below."}}</p>
+    </div>
+  </div>
+  <div class="copy-field copy-field-strong">
+    <input class="input mono" id="new-token-url" type="text" readonly value="{{.NewTokenURL}}" aria-label="{{$.T "Enrollment URL"}}">
+    <button class="btn btn-primary" type="button" data-copy-target="#new-token-url">{{template "icon-copy"}}<span>{{$.T "Copy URL"}}</span></button>
+  </div>
+  <p class="panel-note">{{$.T "Register a Duplicati agent with this URL, for example"}} <code>duplicati-agent run --agent-registration-url "…"</code>. The token enrolls the first machine that presents it and is then consumed.</p>
+</section>
+{{end}}
+
+<div class="grid-two settings-grid">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2 id="enrollment">{{.T "settings.enrollment"}}</h2>
+        <p class="panel-sub">{{$.T "Requests without a token wait for approval. A one-time token enrolls one machine automatically."}}</p>
+      </div>
+      <a class="panel-link" href="{{.Base}}/links">{{$.T "Reusable links & approval options"}} <span aria-hidden="true">→</span></a>
+    </div>
+    <form method="post" action="{{.Base}}/settings/enrollment-tokens" class="inline-form">
+      {{template "csrf" .}}
+      <label class="field grow">
+        <span class="field-label">{{$.T "Token label"}}</span>
+        <input class="input" type="text" name="label" maxlength="80" placeholder="{{$.T "e.g. Office NAS"}}" required>
+      </label>
+      <label class="field">
+        <span class="field-label">{{$.T "Valid for"}}</span>
+        <select class="input select" name="expiry_hours">
+          <option value="1">{{$.T "1 hour"}}</option>
+          <option value="6">{{$.T "6 hours"}}</option>
+          <option value="24" selected>{{$.T "24 hours"}}</option>
+          <option value="168">{{$.T "7 days"}}</option>
+          <option value="720">{{$.T "30 days"}}</option>
+        </select>
+      </label>
+      <button class="btn btn-primary" type="submit">{{template "icon-plus"}}<span>{{$.T "Create token"}}</span></button>
+    </form>
+    <p class="field-hint">{{$.T "Enrollment tokens are stored as hashes. After the one-time display, only their prefix and label remain visible."}}</p>
+
+    <div class="table-wrap settings-table">
+      <table class="data-table">
+        <thead><tr><th scope="col">{{$.T "Label"}}</th><th scope="col">{{$.T "Prefix"}}</th><th scope="col">{{$.T "Status"}}</th><th scope="col">{{$.T "Expires"}}</th><th scope="col">{{$.T "Used by"}}</th></tr></thead>
+        <tbody>
+          {{range .Tokens}}
+          <tr>
+            <td data-label="Label"><strong>{{.Label}}</strong><span class="item-sub">{{$.T "Created"}} {{reltime .CreatedAt}}</span></td>
+            <td data-label="Prefix"><code>{{.Prefix}}…</code></td>
+            <td data-label="Status"><span class="badge badge-{{.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{.Status}}</span></td>
+            <td data-label="Expires"><time datetime="{{.ExpiresAt.Format "2006-01-02T15:04:05Z07:00"}}" title="{{datetime .ExpiresAt}}">{{dateonly .ExpiresAt}}</time><span class="item-sub">{{reltime .ExpiresAt}}</span></td>
+            <td data-label="Used by">{{if .UsedAt}}{{.UsedByName}}<span class="item-sub"><time datetime="{{.UsedAt.Format "2006-01-02T15:04:05Z07:00"}}" title="{{datetime .UsedAt}}">{{dateonly .UsedAt}}</time></span>{{else}}<span class="muted">—</span>{{end}}</td>
+          </tr>
+          {{else}}
+          <tr><td colspan="5"><div class="empty-inline"><div><strong>{{$.T "No enrollment tokens yet"}}</strong><span>{{$.T "Create one when you want a machine to enroll without a manual approval step."}}</span></div></div></td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="settings-side">
+    <section class="panel" id="retention">
+      <div class="panel-head">
+        <div>
+          <h2>{{.T "settings.retention"}}</h2>
+          <p class="panel-sub">{{$.T "Older runs and events are pruned automatically once a day."}}</p>
+        </div>
+      </div>
+      <form method="post" action="{{.Base}}/settings/retention" class="inline-form">
+        {{template "csrf" .}}
+        <label class="field">
+          <span class="field-label">{{$.T "Keep history for"}}</span>
+          <div class="input-with-suffix">
+            <input class="input" type="number" name="retention_days" min="1" max="3650" value="{{.RetentionDays}}" required>
+            <span>{{$.T "days"}}</span>
+          </div>
+        </label>
+        <button class="btn btn-secondary" type="submit">{{$.T "Save retention"}}</button>
+      </form>
+      <p class="field-hint">{{$.T "Runs still marked running with no update for 15 minutes are marked interrupted. Revoked machines stay listed."}}</p>
+    </section>
+
+  </div>
+</div>
+
+<section class="panel" id="direct-import">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "settings.direct_import"}}</h2>
+      <p class="panel-sub">{{$.T "Pull historical backup logs and repeat intervals from a live Duplicati server's HTTP API. This only reads; it does not change reporting or backup settings. TLS certificates are verified unless you explicitly allow a self-signed certificate."}}</p>
+    </div>
+  </div>
+  <form method="post" action="{{.Base}}/settings/collect" class="form-stack">
+    {{template "csrf" .}}
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Duplicati server URL"}}</span><input class="input" type="url" name="url" placeholder="https://192.168.1.20:8200" required></label>
+      <label class="field grow"><span class="field-label">{{$.T "Password"}}</span><input class="input" type="password" name="password" autocomplete="off" required></label>
+    </div>
+    <div class="field-row">
+      <label class="check-field"><input type="checkbox" name="allow_self_signed" value="1"><span>{{$.T "Allow self-signed certificate"}}</span></label>
+      <label class="check-field"><input type="checkbox" name="allow_http" value="1"><span>{{$.T "Allow plain HTTP (trusted LAN only)"}}</span></label>
+      <label class="check-field"><input type="checkbox" name="collect_only" value="1"><span>{{$.T "Collect only — do not save connector"}}</span></label>
+      <button class="btn btn-primary" type="submit">{{$.T "Collect backup logs"}}</button>
+    </div>
+    <p class="field-hint">{{$.T "Credentials are stored encrypted for repeat collections unless \"Collect only\" is checked. For agent-only machines behind NAT this pull is not available; agent reports still arrive normally."}}</p>
+  </form>
+  <form method="post" action="{{.Base}}/settings/collect" class="form-stack">
+    {{template "csrf" .}}
+    <h3>{{$.T "Bulk collect without saving connectors"}}</h3>
+    <label class="field"><span class="field-label">{{$.T "Host URLs (one per line, up to 50)"}}</span><textarea class="input mono" name="bulk_hosts" rows="3" placeholder="https://192.168.1.20:8200&#10;http://192.168.1.21:8200"></textarea><span class="field-hint">{{$.T "Uses the shared password and TLS flags below. No connector credentials are saved; results are summarized in Event Logs."}}</span></label>
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Shared password"}}</span><input class="input" type="password" name="password" autocomplete="off" required></label>
+      <label class="check-field"><input type="checkbox" name="allow_self_signed" value="1"><span>{{$.T "Allow self-signed"}}</span></label>
+      <label class="check-field"><input type="checkbox" name="allow_http" value="1"><span>{{$.T "Allow plain HTTP"}}</span></label>
+      <div class="filter-actions"><button class="btn btn-secondary" type="submit">{{$.T "Bulk collect"}}</button></div>
+    </div>
+  </form>
+  {{if .Connectors}}
+  <div class="table-wrap settings-table">
+    <table class="data-table">
+      <thead><tr><th scope="col">{{$.T "Server"}}</th><th scope="col">URL</th><th scope="col">{{$.T "Last collection"}}</th><th scope="col">{{$.T "Status"}}</th><th scope="col"></th></tr></thead>
+      <tbody>
+        {{range .Connectors}}
+        <tr>
+          <td data-label="Server"><a class="item-title" href="{{$.Base}}/machines/{{.MachineID}}">{{default .MachineName "Server"}}</a></td>
+          <td data-label="URL"><span class="mono small">{{.URL}}</span></td>
+          <td data-label="Last collection">{{if .LastCollectAt}}{{reltime .LastCollectAt}}{{else}}{{$.T "Never"}}{{end}}</td>
+          <td data-label="Status">{{if .LastError}}<span class="text-failed">{{clip .LastError 80}}</span>{{else}}<span class="text-success">{{$.T "OK"}}</span>{{end}}</td>
+          <td class="cell-action">
+            <form method="post" action="{{$.Base}}/settings/collect">
+              {{template "csrf" $}}
+              <input type="hidden" name="machine_id" value="{{.MachineID}}">
+              <button class="btn btn-secondary btn-sm" type="submit">{{$.T "Collect now"}}</button>
+            </form>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{end}}
+</section>
+
+<section class="panel" id="sso">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "settings.sso"}}</h2>
+      <p class="panel-sub">{{$.T "Allow users to sign in with an external OIDC provider. The first sign-in can link an existing account by matching email or create a read-only account when auto-provisioning is enabled. Leave the client secret blank to keep the saved secret."}}</p>
+    </div>
+    {{if .SSO.Enabled}}<span class="badge badge-info"><span class="badge-dot" aria-hidden="true"></span>{{$.T "Enabled"}}</span>{{end}}
+  </div>
+  <form method="post" action="{{.Base}}/settings/sso" class="form-stack">
+    {{template "csrf" .}}
+    <label class="check-field"><input type="checkbox" name="sso_enabled" value="1"{{if .SSO.Enabled}} checked{{end}}><span>{{$.T "Enable single sign-on"}}</span></label>
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Provider label"}}</span><input class="input" type="text" name="sso_provider_name" maxlength="80" value="{{.SSO.ProviderName}}" placeholder="{{$.T "e.g. Company SSO"}}"></label>
+      <label class="field grow"><span class="field-label">{{$.T "Issuer URL"}}</span><input class="input mono" type="url" name="sso_issuer" maxlength="500" value="{{.SSO.Issuer}}" placeholder="https://id.example.com"></label>
+    </div>
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Client ID"}}</span><input class="input mono" type="text" name="sso_client_id" maxlength="300" value="{{.SSO.ClientID}}" autocomplete="off"></label>
+      <label class="field grow"><span class="field-label">{{$.T "Client secret"}}</span><input class="input" type="password" name="sso_client_secret" maxlength="500" value="" autocomplete="new-password" placeholder="{{if .SSO.ClientSecretSaved}}Saved — leave blank to keep{{else}}Required when enabled{{end}}"></label>
+    </div>
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Scopes"}}</span><input class="input mono" type="text" name="sso_scopes" maxlength="500" value="{{.SSO.Scopes}}" placeholder="{{$.T "openid email profile"}}"></label>
+      <label class="field grow"><span class="field-label">{{$.T "Allowed email domains (optional)"}}</span><input class="input" type="text" name="sso_allowed_domains" maxlength="1000" value="{{.SSO.AllowedDomains}}" placeholder="{{$.T "example.com, subsidiary.example"}}"></label>
+    </div>
+    <label class="check-field"><input type="checkbox" name="sso_auto_provision" value="1"{{if .SSO.AutoProvision}} checked{{end}}><span>{{$.T "Auto-provision read-only accounts for new SSO identities"}}</span></label>
+    <p class="field-hint">{{$.T "Redirect URI to register with the provider:"}} <code>{{.SSO.RedirectURI}}</code></p>
+    <div><button class="btn btn-secondary" type="submit">{{$.T "Save SSO settings"}}</button></div>
+  </form>
+</section>
+
+<section class="panel" id="confidential">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "settings.confidential"}}</h2>
+      <p class="panel-sub">{{$.T "When enabled, connected and future machines are told to send reduced reports (log message IDs only), backup configurations/variables are disabled, and summary reports are unavailable. Existing reduced reports stay reduced."}}</p>
+    </div>
+    {{if .Confidential}}<span class="badge badge-warning"><span class="badge-dot" aria-hidden="true"></span>{{$.T "Enabled"}}</span>{{end}}
+  </div>
+  <form method="post" action="{{.Base}}/settings/confidential" class="form-stack" data-confirm="{{$.T "Change confidential processing mode? Connected machines receive the new reduced-reporting setting immediately."}}">
+    {{template "csrf" .}}
+    <label class="check-field"><input type="checkbox" name="confidential_enabled" value="1"{{if .Confidential}} checked{{end}}><span>{{$.T "Processes confidential or protected information"}}</span></label>
+    <div><button class="btn btn-secondary" type="submit">{{$.T "Save confidential mode"}}</button></div>
+  </form>
+</section>
+
+<section class="panel" id="database">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "settings.database"}}</h2>
+      <p class="panel-sub">{{$.T "Download a consistent SQLite snapshot of the console database, or upload a backup to stage for the next restart. This covers console data only; Duplicati backup files and secrets in"}} <code>.env</code> are separate.</p>
+    </div>
+  </div>
+  {{if .RestorePending}}
+  <div class="alert alert-warning" role="status">{{template "icon-alert"}}<span>{{$.T "A validated restore file is staged. Restart the console or container to apply it; the current database remains active until restart."}}</span></div>
+  {{end}}
+  <div class="panel-actions">
+    <a class="btn btn-secondary" href="{{.Base}}/settings/database/backup">{{$.T "Download database backup"}}</a>
+    <form method="post" action="{{.Base}}/settings/database/prune" data-confirm="{{$.T "Run retention cleanup now? Runs, events and restore tests older than retention are removed."}}">{{template "csrf" .}}<button class="btn btn-quiet btn-sm" type="submit">{{$.T "Run retention cleanup now"}}</button></form>
+    <form method="post" action="{{.Base}}/settings/database/clear-alerts" data-confirm="{{$.T "Clear resolved alert history older than the retention window? Active alerts are kept."}}">{{template "csrf" .}}<button class="btn btn-quiet btn-sm" type="submit">{{$.T "Clear old resolved alerts"}}</button></form>
+  </div>
+  <form method="post" action="{{.Base}}/settings/database/restore" enctype="multipart/form-data" class="form-stack">
+    {{template "csrf" .}}
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Restore from backup"}}</span><input class="input" type="file" name="database" accept=".db,.sqlite,application/octet-stream" required><span class="field-hint">{{$.T "The upload is integrity-checked and verified to be a DupliConsole database before it is staged. Keep a copy of the current database; the restore applies on restart."}}</span></label>
+      <div class="filter-actions"><button class="btn btn-quiet-danger" type="submit" data-confirm="{{$.T "Stage this database restore? It will replace the console database on the next restart."}}">{{$.T "Stage restore"}}</button></div>
+    </div>
+  </form>
+</section>
+
+<section class="panel" id="allowlists">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "settings.allowlists"}}</h2>
+      <p class="panel-sub">{{$.T "Comma-separated IPv4/IPv6 addresses or CIDR ranges. Empty allows every address. The dashboard list covers the web UI, login and static assets; the API list covers"}} <code>/api/…</code> and remote-control endpoints. <code>/healthz</code> stays reachable for monitoring.</p>
+    </div>
+  </div>
+  <form method="post" action="{{.Base}}/settings/allowlists" class="form-stack">
+    {{template "csrf" .}}
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Dashboard allowlist"}}</span><input class="input mono" type="text" name="dashboard_allowlist" maxlength="10000" value="{{.DashboardAllowlist}}" placeholder="{{$.T "e.g. 127.0.0.1, 192.168.1.0/24"}}"></label>
+      <label class="field grow"><span class="field-label">{{$.T "External API / agent allowlist"}}</span><input class="input mono" type="text" name="api_allowlist" maxlength="10000" value="{{.APIAllowlist}}" placeholder="{{$.T "e.g. 10.0.0.0/8, 2001:db8::/32"}}"></label>
+    </div>
+    <div><button class="btn btn-secondary" type="submit">{{$.T "Save allowlists"}}</button></div>
+  </form>
+  <p class="field-hint">{{$.T "The console refuses a dashboard allowlist that would block the address you are currently using."}}</p>
+</section>
+
+<section class="panel" id="api-keys">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "settings.read_api"}}</h2>
+      <p class="panel-sub">{{$.T "Keys for dashboards, widgets, scripts and report uploads. Read keys can read summary and monitoring endpoints; upload keys can post Duplicati reports to"}} <code>/api/v1/upload</code>. Optional group/machine scope and per-minute rate limits restrict each key. Keys are hash-stored and shown once.</p>
+    </div>
+  </div>
+  <form method="post" action="{{.Base}}/settings/api-keys" class="form-stack">
+    {{template "csrf" .}}
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Key label"}}</span><input class="input" type="text" name="label" maxlength="80" placeholder="{{$.T "e.g. Homepage widget"}}" required></label>
+      <label class="field"><span class="field-label">{{$.T "Scope"}}</span>
+        <select class="input select" name="scope">
+          <option value="read">{{$.T "Read only"}}</option>
+          <option value="upload">{{$.T "Upload reports"}}</option>
+          <option value="read_upload">{{$.T "Read + upload"}}</option>
+        </select>
+      </label>
+      <label class="field"><span class="field-label">{{$.T "Rate limit / minute"}}</span><input class="input" type="number" name="rate_limit_per_minute" min="0" max="100000" value="0"><span class="field-hint">{{$.T "0 = unlimited"}}</span></label>
+      <div class="filter-actions"><button class="btn btn-primary" type="submit">{{template "icon-plus"}}<span>{{$.T "Create key"}}</span></button></div>
+    </div>
+    {{if or .APIKeyGroups .APIKeyMachines}}
+    <div class="grant-grid">
+      <fieldset class="grant-card">
+        <legend>{{$.T "Limit to groups (optional)"}}</legend>
+        {{range .APIKeyGroups}}<label class="check-field"><input type="checkbox" name="key_groups" value="{{.}}"><span>{{.}}</span></label>{{else}}<span class="muted">{{$.T "No machine groups are set."}}</span>{{end}}
+      </fieldset>
+      <fieldset class="grant-card">
+        <legend>{{$.T "Limit to machines (optional)"}}</legend>
+        {{range .APIKeyMachines}}<label class="check-field"><input type="checkbox" name="key_machines" value="{{.ID}}"><span>{{.DisplayName}}{{if .GroupName}} <span class="muted">· {{.GroupName}}</span>{{end}}</span></label>{{else}}<span class="muted">{{$.T "No machines registered."}}</span>{{end}}
+      </fieldset>
+    </div>
+    <p class="field-hint">{{$.T "With no groups or machines checked the key can access all machines."}}</p>
+    {{end}}
+  </form>
+  <p class="field-hint">{{$.T "Homepage integration:"}} <code>/api/summary?api_key=…</code> and <code>/api/lastbackup/&lt;server&gt;?api_key=…</code>. Upload example: <code>POST /api/v1/upload?api_key=…&amp;machine=&lt;machine&gt;</code> with a Duplicati completion report or array/reports list.</p>
+  {{if .APIKeys}}
+  <div class="table-wrap settings-table">
+    <table class="data-table">
+      <thead><tr><th scope="col">{{$.T "Label"}}</th><th scope="col">{{$.T "Prefix"}}</th><th scope="col">{{$.T "Scope"}}</th><th scope="col">{{$.T "Last used"}}</th><th scope="col">{{$.T "Status"}}</th><th scope="col"></th></tr></thead>
+      <tbody>
+        {{range .APIKeys}}
+        <tr>
+          <td data-label="Label"><strong>{{.Label}}</strong><span class="item-sub">{{$.T "Created"}} {{reltime .CreatedAt}}</span></td>
+          <td data-label="Prefix"><code>{{.Prefix}}…</code></td>
+          <td data-label="Scope"><span class="chip">{{.Scope}}</span><span class="item-sub">{{.AccessSummary}}</span></td>
+          <td data-label="Last used">{{if .LastUsedAt}}{{reltime .LastUsedAt}}{{else}}{{$.T "Never"}}{{end}}</td>
+          <td data-label="Status"><span class="badge badge-{{.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{.Status}}</span></td>
+          <td class="cell-action">{{if ne .Status "Revoked"}}<form method="post" action="{{$.Base}}/settings/api-keys/{{.ID}}/revoke" data-confirm="Revoke API key {{.Label}}? Requests using it will fail immediately.">{{template "csrf" $}}<button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Revoke"}}</button></form>{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{end}}
+</section>
+
+<section class="panel" id="integration-keys">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "settings.api_keys"}} {{$.T "· Integration"}}</h2>
+      <p class="panel-sub">{{$.T "Bearer keys for RMM or PSA polling at"}} <code>/integrations/v1</code>. Scopes: <code>machines.read</code>, <code>alerts.read</code>, <code>alerts.acknowledge</code>. Keys are hash-stored, shown once and can expire.</p>
+    </div>
+  </div>
+  <form method="post" action="{{.Base}}/settings/integration-keys" class="form-stack">
+    {{template "csrf" .}}
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Key name"}}</span><input class="input" type="text" name="label" maxlength="80" placeholder="{{$.T "e.g. RMM sync"}}" required></label>
+      <label class="field"><span class="field-label">{{$.T "Expires"}}</span>
+        <select class="input select" name="expiry_days">
+          <option value="0">{{$.T "Never"}}</option>
+          <option value="30">{{$.T "30 days"}}</option>
+          <option value="90">{{$.T "90 days"}}</option>
+          <option value="365">{{$.T "1 year"}}</option>
+        </select>
+      </label>
+      <div class="filter-actions"><button class="btn btn-primary" type="submit">{{template "icon-plus"}}<span>{{$.T "Create integration key"}}</span></button></div>
+    </div>
+    <div class="field-row">
+      <label class="check-field"><input type="checkbox" name="integration_scopes" value="machines.read" checked><span>{{$.T "Machines and backups ("}}<code>machines.read</code>)</span></label>
+      <label class="check-field"><input type="checkbox" name="integration_scopes" value="alerts.read" checked><span>{{$.T "Alerts and events ("}}<code>alerts.read</code>)</span></label>
+      <label class="check-field"><input type="checkbox" name="integration_scopes" value="alerts.acknowledge"><span>{{$.T "Acknowledge alerts ("}}<code>alerts.acknowledge</code>)</span></label>
+    </div>
+  </form>
+  <p class="field-hint">{{$.T "Base URL:"}} <code>{{.Base}}/integrations/v1</code> · Identity: <code>GET /identity</code> · Machines: <code>GET /machines</code> · Alerts: <code>GET /alerts</code> · Events: <code>GET /events</code> · Acknowledge: <code>POST /alerts/{id}/acknowledge</code>.</p>
+  {{if .IntegrationKeys}}
+  <div class="table-wrap settings-table">
+    <table class="data-table">
+      <thead><tr><th scope="col">{{$.T "Name"}}</th><th scope="col">{{$.T "Prefix"}}</th><th scope="col">{{$.T "Scopes"}}</th><th scope="col">{{$.T "Last used"}}</th><th scope="col">{{$.T "Status"}}</th><th scope="col"></th></tr></thead>
+      <tbody>
+        {{range .IntegrationKeys}}
+        <tr>
+          <td data-label="Name"><strong>{{.Label}}</strong><span class="item-sub">{{$.T "Created"}} {{reltime .CreatedAt}}</span></td>
+          <td data-label="Prefix"><code>{{.Prefix}}…</code></td>
+          <td data-label="Scopes"><span class="chip">{{.Scope}}</span></td>
+          <td data-label="Last used">{{if .LastUsedAt}}{{reltime .LastUsedAt}}{{else}}{{$.T "Never"}}{{end}}</td>
+          <td data-label="Status"><span class="badge badge-{{.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{.Status}}</span>{{if .ExpiresAt}}<span class="item-sub">{{$.T "Expires"}} {{.ExpiresAt.Format "2006-01-02"}}</span>{{end}}</td>
+          <td class="cell-action">{{if ne .Status "Revoked"}}<form method="post" action="{{$.Base}}/settings/api-keys/{{.ID}}/revoke" data-confirm="Revoke integration key {{.Label}}? Integrations using it will fail immediately.">{{template "csrf" $}}<button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Revoke"}}</button></form>{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{end}}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2 id="notifications">{{.T "settings.notifications"}}</h2>
+      <p class="panel-sub">{{$.T "Alert Center notifications go to every enabled channel. ntfy and email are configured here; Slack, Discord and custom HTTP webhooks are managed in the Webhooks panel below. Per-job rules decide which backup outcomes notify. Secrets are encrypted at rest and never shown again. Test buttons use the last saved settings."}}</p>
+    </div>
+    <a class="panel-link" href="{{.Base}}/alerts">{{$.T "Alert Center"}} <span aria-hidden="true">→</span></a>
+  </div>
+  <form method="post" action="{{.Base}}/settings/notifications" class="form-stack">
+    {{template "csrf" .}}
+    <div class="field-row">
+      <label class="field"><span class="field-label">{{$.T "Default notification level"}}</span>
+        <select class="input select" name="default_level">
+          <option value="off"{{if eq .Notify.DefaultLevel "off"}} selected{{end}}>{{$.T "Off"}}</option>
+          <option value="info"{{if eq .Notify.DefaultLevel "info"}} selected{{end}}>{{$.T "Info — every run"}}</option>
+          <option value="warning"{{if eq .Notify.DefaultLevel "warning"}} selected{{end}}>{{$.T "Warning and above"}}</option>
+          <option value="error"{{if eq .Notify.DefaultLevel "error"}} selected{{end}}>{{$.T "Error and above"}}</option>
+          <option value="critical"{{if eq .Notify.DefaultLevel "critical"}} selected{{end}}>{{$.T "Critical only"}}</option>
+        </select>
+      </label>
+      <p class="field-hint grow">{{$.T "Machines and individual backup jobs can override this level and destinations on their own pages. Levels: info = clean success, warning = warnings/overdue/offline, error = failed backup, critical = Fatal result."}}</p>
+    </div>
+    <div class="notify-grid">
+      <fieldset class="channel-card">
+        <legend>ntfy</legend>
+        <label class="check-field"><input type="checkbox" name="ntfy_enabled" value="1"{{if .Notify.NtfyEnabled}} checked{{end}}><span>{{$.T "Enable ntfy"}}</span></label>
+        {{if .Notify.NtfyPaused}}<p class="card-error">{{template "icon-alert"}}<span>{{$.T "Paused after 10 failed deliveries in a row. Test or save to resume, or resume now."}}</span></p>{{end}}
+        <label class="field"><span class="field-label">{{$.T "Server"}}</span><input class="input" type="url" name="ntfy_server" value="{{default .Notify.NtfyServer "https://ntfy.sh"}}" placeholder="https://ntfy.sh"></label>
+        <label class="field"><span class="field-label">{{$.T "Topic"}}</span><input class="input" type="text" name="ntfy_topic" value="{{.Notify.NtfyTopic}}" placeholder="{{$.T "dupliconsole-alerts"}}"></label>
+        <label class="field"><span class="field-label">{{$.T "Access token"}}</span><input class="input" type="password" name="ntfy_token" autocomplete="new-password" placeholder="{{if .Notify.NtfyTokenSaved}}Saved — leave blank to keep{{else}}Optional{{end}}"></label>
+        {{if .NtfyQRURL}}
+        <div class="ntfy-qr">
+          <img src="{{.NtfyQRURL}}" alt="QR code to subscribe to ntfy topic {{.Notify.NtfyTopic}}" width="132" height="132">
+          <div><strong>{{$.T "Subscribe on phone"}}</strong><span class="field-hint">{{$.T "Scan to open"}} <code>{{.NtfySubscribeURL}}</code> in the ntfy app.</span></div>
+        </div>
+        {{end}}
+        <div class="panel-actions">
+          <button class="btn btn-secondary btn-sm" type="submit" formaction="{{.Base}}/settings/notifications/test" name="channel" value="ntfy">{{$.T "Test ntfy"}}</button>
+          {{if .Notify.NtfyPaused}}<button class="btn btn-quiet btn-sm" type="submit" formaction="{{.Base}}/settings/notifications/ntfy/resume" formnovalidate>{{$.T "Resume ntfy"}}</button>{{end}}
+        </div>
+      </fieldset>
+      <fieldset class="channel-card">
+        <legend>{{$.T "Email"}}</legend>
+        <label class="check-field"><input type="checkbox" name="email_enabled" value="1"{{if .Notify.EmailEnabled}} checked{{end}}><span>{{$.T "Enable email"}}</span></label>
+        {{if .Notify.EmailPaused}}<p class="card-error">{{template "icon-alert"}}<span>{{$.T "Paused after 10 failed deliveries in a row. Test or save to resume, or resume now."}}</span></p>{{end}}
+        {{if and .Notify.SMTPHost .Notify.SMTPFrom}}
+        <p class="field-hint">{{$.T "SMTP transport comes from"}} <code>.env</code>: <code>{{.Notify.SMTPHost}}:{{.Notify.SMTPPort}}</code> · from <code>{{.Notify.SMTPFrom}}</code>.</p>
+        {{else}}
+        <p class="card-error">{{template "icon-alert"}}<span>{{$.T "SMTP transport is not configured. Set"}} <code>SMTP_HOST</code>, <code>SMTP_FROM</code> and related <code>SMTP_*</code> values in <code>.env</code>, then restart the container.</span></p>
+        {{end}}
+        <label class="field"><span class="field-label">{{$.T "Destination email"}}</span><input class="input" type="text" name="smtp_to" value="{{.Notify.SMTPTo}}" placeholder="{{$.T "ops@example.com, owner@example.com"}}"><span class="field-hint">{{$.T "Default recipients. A machine or backup job can override this address list."}}</span></label>
+        <div class="panel-actions">
+          <button class="btn btn-secondary btn-sm" type="submit" formaction="{{.Base}}/settings/notifications/test" name="channel" value="email">{{$.T "Test email"}}</button>
+          {{if .Notify.EmailPaused}}<button class="btn btn-quiet btn-sm" type="submit" formaction="{{.Base}}/settings/notifications/email/resume" formnovalidate>{{$.T "Resume email"}}</button>{{end}}
+        </div>
+      </fieldset>
+    </div>
+    <details class="disclosure">
+      <summary>{{$.T "Alert notification templates"}}</summary>
+      <p class="field-hint">{{$.T "Optional title/body templates applied to outgoing alert notifications (email subject/body, ntfy and custom webhook title/detail). Placeholders:"}} <code>{{"{{title}}"}}</code>, <code>{{"{{detail}}"}}</code>, <code>{{"{{machine}}"}}</code>, <code>{{"{{backup}}"}}</code>, <code>{{"{{severity}}"}}</code>, <code>{{"{{event}}"}}</code>, <code>{{"{{alert_id}}"}}</code>, <code>{{"{{date}}"}}</code>, <code>{{"{{time}}"}}</code>.</p>
+      <input type="hidden" name="templates_present" value="1">
+      <div class="field-row">
+        <label class="field grow"><span class="field-label">{{$.T "Default title template"}}</span><input class="input" type="text" name="template_title" maxlength="300" value="{{.Notify.TitleTemplate}}" placeholder="{{"{{title}}"}}"></label>
+        <label class="field grow"><span class="field-label">{{$.T "Default body template"}}</span><input class="input" type="text" name="template_body" maxlength="5000" value="{{.Notify.BodyTemplate}}" placeholder="{{"{{detail}}"}}"></label>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col">{{$.T "Channel"}}</th><th scope="col">{{$.T "Title override"}}</th><th scope="col">{{$.T "Body override"}}</th></tr></thead>
+          <tbody>
+            <tr><td>ntfy</td><td><input class="input" type="text" name="template_title_ntfy" maxlength="300" value="{{index .Notify.ChannelTitles "ntfy"}}" aria-label="{{$.T "ntfy title template"}}"></td><td><input class="input" type="text" name="template_body_ntfy" maxlength="5000" value="{{index .Notify.ChannelBodies "ntfy"}}" aria-label="{{$.T "ntfy body template"}}"></td></tr>
+            <tr><td>{{$.T "Email"}}</td><td><input class="input" type="text" name="template_title_email" maxlength="300" value="{{index .Notify.ChannelTitles "email"}}" aria-label="{{$.T "Email title template"}}"></td><td><input class="input" type="text" name="template_body_email" maxlength="5000" value="{{index .Notify.ChannelBodies "email"}}" aria-label="{{$.T "Email body template"}}"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+    <details class="disclosure">
+      <summary>{{$.T "Channel filters"}}</summary>
+      <p class="field-hint">{{$.T "Limit ntfy and email to specific machines, backups or tags. Enter comma-separated names or ids; leave a field empty to send all. A channel receives an event only when every non-empty filter matches. Tags apply to the machine reporting the event. Custom webhooks have their own filters in the Webhooks panel."}}</p>
+      <input type="hidden" name="filters_present" value="1">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col">{{$.T "Channel"}}</th><th scope="col">{{$.T "Machines"}}</th><th scope="col">{{$.T "Backups"}}</th><th scope="col">{{$.T "Tags"}}</th></tr></thead>
+          <tbody>
+            {{$ntfy := .Notify.ChannelFilterFor "ntfy"}}
+            <tr><td>ntfy</td><td><input class="input" type="text" name="filter_machines_ntfy" maxlength="1000" value="{{$ntfy.Machines}}" placeholder="{{$.T "All machines"}}" aria-label="{{$.T "ntfy machine filter"}}"></td><td><input class="input" type="text" name="filter_backups_ntfy" maxlength="1000" value="{{$ntfy.Backups}}" placeholder="{{$.T "All backups"}}" aria-label="{{$.T "ntfy backup filter"}}"></td><td><input class="input" type="text" name="filter_tags_ntfy" maxlength="1000" value="{{$ntfy.Tags}}" placeholder="{{$.T "All tags"}}" aria-label="{{$.T "ntfy tag filter"}}"></td></tr>
+            {{$email := .Notify.ChannelFilterFor "email"}}
+            <tr><td>{{$.T "Email"}}</td><td><input class="input" type="text" name="filter_machines_email" maxlength="1000" value="{{$email.Machines}}" placeholder="{{$.T "All machines"}}" aria-label="{{$.T "Email machine filter"}}"></td><td><input class="input" type="text" name="filter_backups_email" maxlength="1000" value="{{$email.Backups}}" placeholder="{{$.T "All backups"}}" aria-label="{{$.T "Email backup filter"}}"></td><td><input class="input" type="text" name="filter_tags_email" maxlength="1000" value="{{$email.Tags}}" placeholder="{{$.T "All tags"}}" aria-label="{{$.T "Email tag filter"}}"></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+    <input type="hidden" name="events_present" value="1">
+    <details class="disclosure">
+      <summary>{{$.T "Event subscriptions per channel"}}</summary>
+      <p class="field-hint">{{$.T "Choose which events ntfy and email receive. All events are enabled by default. Alert case events are sent separately from per-report events, so subscribe a channel to one set to avoid duplicates. Custom webhooks choose events individually in the Webhooks panel."}}</p>
+      <input type="hidden" name="events_ntfy_present" value="1">
+      <input type="hidden" name="events_email_present" value="1">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col">{{$.T "Event"}}</th><th scope="col">ntfy</th><th scope="col">{{$.T "Email"}}</th></tr></thead>
+          <tbody>
+            {{range $ev := .Notify.EventKeys}}
+            <tr>
+              <td data-label="Event"><code>{{$ev}}</code></td>
+              <td data-label="ntfy"><input type="checkbox" name="events_ntfy" value="{{$ev}}" aria-label="{{$ev}} on ntfy"{{if $.Notify.ChannelHasEvent "ntfy" $ev}} checked{{end}}></td>
+              <td data-label="Email"><input type="checkbox" name="events_email" value="{{$ev}}" aria-label="{{$ev}} on email"{{if $.Notify.ChannelHasEvent "email" $ev}} checked{{end}}></td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    <div><button class="btn btn-primary" type="submit">{{$.T "Save notification settings"}}</button></div>
+  </form>
+</section>
+
+<section class="panel" id="webhooks">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "settings.webhooks"}}</h2>
+      <p class="panel-sub">{{$.T "Send alerts to any number of HTTP webhooks. Slack and Discord are built-in presets; choose Generic for any JSON API. URLs and headers (including API keys and Authorization values) are stored encrypted and never shown again. Each webhook chooses its own events and machine, backup or tag filters. Leave URL or headers blank when editing to keep the saved values."}}</p>
+    </div>
+    {{if .Notify.WebhookSecretSaved}}<span class="badge badge-info"><span class="badge-dot" aria-hidden="true"></span>{{$.T "Signing secret saved"}}</span>{{end}}
+  </div>
+  <form method="post" action="{{.Base}}/settings/notifications/rotate-secret" class="panel-actions">
+    {{template "csrf" .}}
+    <span class="field-hint grow">{{$.T "Optional HMAC signing secret for all outgoing webhooks: signs"}} <code>X-Duplicati-Signature: t=…,v1=…</code> over the timestamp and raw body, and sends the legacy <code>X-DupliConsole-Signature</code> header.</span>
+    <button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Rotate signing secret"}}</button>
+  </form>
+  {{if .Webhooks}}
+  <div class="webhook-list">
+    {{range .Webhooks}}
+    <article class="channel-card webhook-card">
+      <div class="webhook-head">
+        <div>
+          <h3>{{.Name}} <span class="chip">{{categoryTitle .Preset}}</span></h3>
+          <span class="field-hint">{{.URLDisplay}}{{if .HeaderNames}} {{$.T "· Headers:"}} <code>{{.HeaderNames}}</code>{{end}} · created {{reltime .CreatedAt}}</span>
+        </div>
+        <div class="webhook-badges">
+          {{if .Enabled}}<span class="badge badge-success"><span class="badge-dot" aria-hidden="true"></span>{{$.T "Enabled"}}</span>{{else}}<span class="badge badge-muted"><span class="badge-dot" aria-hidden="true"></span>{{$.T "Disabled"}}</span>{{end}}
+          {{if .Paused}}<span class="badge badge-failed"><span class="badge-dot" aria-hidden="true"></span>{{$.T "Paused"}}</span>{{end}}
+        </div>
+      </div>
+      {{if .Paused}}<p class="card-error">{{template "icon-alert"}}<span>{{$.T "Paused after 10 failed deliveries in a row. Test or save to resume, or resume now."}}</span></p>{{end}}
+      <div class="panel-actions">
+        <form method="post" action="{{$.Base}}/settings/webhooks/{{.ID}}/test">
+          {{template "csrf" $}}
+          <button class="btn btn-secondary btn-sm" type="submit">{{$.T "Test webhook"}}</button>
+        </form>
+        {{if .Paused}}
+        <form method="post" action="{{$.Base}}/settings/webhooks/{{.ID}}/resume">
+          {{template "csrf" $}}
+          <button class="btn btn-quiet btn-sm" type="submit">{{$.T "Resume webhook"}}</button>
+        </form>
+        {{end}}
+        <form method="post" action="{{$.Base}}/settings/webhooks/{{.ID}}/delete" data-confirm="Delete webhook {{.Name}}? Pending deliveries for it are removed.">
+          {{template "csrf" $}}
+          <button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Delete webhook"}}</button>
+        </form>
+      </div>
+      <details class="disclosure">
+        <summary>{{$.T "Edit webhook"}}</summary>
+        {{$wh := .}}
+        <form method="post" action="{{$.Base}}/settings/webhooks/{{.ID}}" class="form-stack">
+          {{template "csrf" $}}
+          <input type="hidden" name="webhook_events_present" value="1">
+          <div class="field-row">
+            <label class="field grow"><span class="field-label">{{$.T "Name"}}</span><input class="input" type="text" name="webhook_name" maxlength="80" value="{{.Name}}" required></label>
+            <label class="field"><span class="field-label">{{$.T "Preset"}}</span>
+              <select class="input select" name="webhook_preset">
+                <option value="generic"{{if eq .Preset "generic"}} selected{{end}}>{{$.T "Generic JSON"}}</option>
+                <option value="slack"{{if eq .Preset "slack"}} selected{{end}}>{{$.T "Slack incoming webhook"}}</option>
+                <option value="discord"{{if eq .Preset "discord"}} selected{{end}}>{{$.T "Discord webhook"}}</option>
+              </select>
+            </label>
+            <label class="check-field"><input type="checkbox" name="webhook_enabled" value="1"{{if .Enabled}} checked{{end}}><span>{{$.T "Enabled"}}</span></label>
+          </div>
+          <label class="field"><span class="field-label">{{$.T "Webhook URL"}}</span><input class="input mono" type="url" name="webhook_url" autocomplete="off" placeholder="Saved — leave blank to keep ({{.URLDisplay}})"></label>
+          <label class="field"><span class="field-label">{{$.T "Custom headers (one per line)"}}</span><textarea class="input mono" name="webhook_headers" rows="2" placeholder="{{$.T "Authorization: Bearer … X-API-Key: …"}}"></textarea><span class="field-hint">{{if .HeadersSaved}}{{$.T "Saved headers:"}} <code>{{.HeaderNames}}</code>. Leave blank to keep, or enter replacement headers. {{else}}Send auth headers with each request. {{end}}Values are stored encrypted and never shown again.</span></label>
+          {{if .HeadersSaved}}<label class="check-field"><input type="checkbox" name="webhook_clear_headers" value="1"><span>{{$.T "Clear saved header values"}}</span></label>{{end}}
+          <label class="field"><span class="field-label">{{$.T "JSON body template"}}</span><textarea class="input mono" name="webhook_body_template" rows="4" maxlength="10000" placeholder="{{webhookTemplateHint .Preset}}">{{.BodyTemplate}}</textarea><span class="field-hint">{{$.T "Leave empty for the preset default. Must render to valid JSON. Placeholders:"}} <code>{{"{{title}}"}}</code>, <code>{{"{{detail}}"}}</code>, <code>{{"{{event}}"}}</code>, <code>{{"{{event_key}}"}}</code>, <code>{{"{{severity}}"}}</code>, <code>{{"{{machine}}"}}</code>, <code>{{"{{machine_id}}"}}</code>, <code>{{"{{backup}}"}}</code>, <code>{{"{{backup_id}}"}}</code>, <code>{{"{{kind}}"}}</code>, <code>{{"{{alert_id}}"}}</code>, <code>{{"{{case_id}}"}}</code>, <code>{{"{{incident}}"}}</code>, <code>{{"{{source_event_key}}"}}</code>, <code>{{"{{source_id}}"}}</code>, <code>{{"{{resolved_by}}"}}</code>, <code>{{"{{organization}}"}}</code>, <code>{{"{{organization_id}}"}}</code>, <code>{{"{{organization_name}}"}}</code>, <code>{{"{{root_organization_id}}"}}</code>, <code>{{"{{timestamp}}"}}</code>, <code>{{"{{date}}"}}</code>, <code>{{"{{time}}"}}</code>, <code>{{"{{console_url}}"}}</code>, <code>{{"{{delivery_id}}"}}</code>, or raw <code>{{"{{json}}"}}</code> for the full structured payload.</span></label>
+          <div class="field-row">
+            <label class="field grow"><span class="field-label">{{$.T "Machine filter"}}</span><input class="input" type="text" name="webhook_filter_machines" maxlength="1000" value="{{.FilterMachines}}" placeholder="{{$.T "All machines"}}"></label>
+            <label class="field grow"><span class="field-label">{{$.T "Backup filter"}}</span><input class="input" type="text" name="webhook_filter_backups" maxlength="1000" value="{{.FilterBackups}}" placeholder="{{$.T "All backups"}}"></label>
+            <label class="field grow"><span class="field-label">{{$.T "Tag filter"}}</span><input class="input" type="text" name="webhook_filter_tags" maxlength="1000" value="{{.FilterTags}}" placeholder="{{$.T "All tags"}}"></label>
+          </div>
+          <fieldset class="field">
+            <legend class="field-label">{{$.T "Events"}}</legend>
+            <div class="check-grid">
+              {{range $ev := $.Notify.EventKeys}}
+              <label class="check-field"><input type="checkbox" name="webhook_events" value="{{$ev}}"{{if index $wh.SelectedEvents $ev}} checked{{end}}><span><code>{{$ev}}</code></span></label>
+              {{end}}
+            </div>
+            <span class="field-hint">{{$.T "Leave all unchecked to subscribe to no events, or check all for every event."}}</span>
+          </fieldset>
+          <div><button class="btn btn-primary" type="submit">{{$.T "Save webhook"}}</button></div>
+        </form>
+      </details>
+    </article>
+    {{end}}
+  </div>
+  {{end}}
+  <details class="disclosure"{{if not .Webhooks}} open{{end}}>
+    <summary>{{$.T "Add webhook"}}</summary>
+    <form method="post" action="{{.Base}}/settings/webhooks" class="form-stack">
+      {{template "csrf" .}}
+      <input type="hidden" name="webhook_events_present" value="1">
+      <div class="field-row">
+        <label class="field grow"><span class="field-label">{{$.T "Name"}}</span><input class="input" type="text" name="webhook_name" maxlength="80" placeholder="{{$.T "e.g. Slack alerts, Ops API"}}" required></label>
+        <label class="field"><span class="field-label">{{$.T "Preset"}}</span>
+          <select class="input select" name="webhook_preset">
+            <option value="generic">{{$.T "Generic JSON"}}</option>
+            <option value="slack">{{$.T "Slack incoming webhook"}}</option>
+            <option value="discord">{{$.T "Discord webhook"}}</option>
+          </select>
+        </label>
+        <label class="check-field"><input type="checkbox" name="webhook_enabled" value="1" checked><span>{{$.T "Enabled"}}</span></label>
+      </div>
+      <label class="field"><span class="field-label">{{$.T "Webhook URL"}}</span><input class="input mono" type="url" name="webhook_url" autocomplete="off" placeholder="https://hooks.example.com/dupliconsole" required><span class="field-hint">{{$.T "Stored encrypted. Slack and Discord preset URLs work as incoming webhook URLs."}}</span></label>
+      <label class="field"><span class="field-label">{{$.T "Custom headers (one per line)"}}</span><textarea class="input mono" name="webhook_headers" rows="2" placeholder="{{$.T "Authorization: Bearer … X-API-Key: …"}}"></textarea><span class="field-hint">{{$.T "Optional auth headers sent with every request. Values are stored encrypted and never shown again."}}</span></label>
+      <label class="field"><span class="field-label">{{$.T "JSON body template"}}</span><textarea class="input mono" name="webhook_body_template" rows="4" maxlength="10000" placeholder="{{webhookTemplateHint "generic"}}"></textarea><span class="field-hint">{{$.T "Leave empty for the preset default (Slack sends"}} <code>{"text":"…"}</code>, Discord sends <code>{"content":"…"}</code>, Generic sends the full structured JSON payload). Must render to valid JSON. Supported placeholders: <code>{{"{{title}}"}}</code>, <code>{{"{{detail}}"}}</code>, <code>{{"{{event}}"}}</code>, <code>{{"{{event_key}}"}}</code>, <code>{{"{{severity}}"}}</code>, <code>{{"{{machine}}"}}</code>, <code>{{"{{machine_id}}"}}</code>, <code>{{"{{backup}}"}}</code>, <code>{{"{{backup_id}}"}}</code>, <code>{{"{{kind}}"}}</code>, <code>{{"{{alert_id}}"}}</code>, <code>{{"{{case_id}}"}}</code>, <code>{{"{{incident}}"}}</code>, <code>{{"{{source_event_key}}"}}</code>, <code>{{"{{source_id}}"}}</code>, <code>{{"{{resolved_by}}"}}</code>, <code>{{"{{organization}}"}}</code>, <code>{{"{{organization_id}}"}}</code>, <code>{{"{{organization_name}}"}}</code>, <code>{{"{{root_organization_id}}"}}</code>, <code>{{"{{timestamp}}"}}</code>, <code>{{"{{date}}"}}</code>, <code>{{"{{time}}"}}</code>, <code>{{"{{console_url}}"}}</code>, <code>{{"{{delivery_id}}"}}</code>, <code>{{"{{json}}"}}</code>.</span></label>
+      <div class="field-row">
+        <label class="field grow"><span class="field-label">{{$.T "Machine filter"}}</span><input class="input" type="text" name="webhook_filter_machines" maxlength="1000" placeholder="{{$.T "All machines"}}"></label>
+        <label class="field grow"><span class="field-label">{{$.T "Backup filter"}}</span><input class="input" type="text" name="webhook_filter_backups" maxlength="1000" placeholder="{{$.T "All backups"}}"></label>
+        <label class="field grow"><span class="field-label">{{$.T "Tag filter"}}</span><input class="input" type="text" name="webhook_filter_tags" maxlength="1000" placeholder="{{$.T "All tags"}}"></label>
+      </div>
+      <fieldset class="field">
+        <legend class="field-label">{{$.T "Events"}}</legend>
+        <div class="check-grid">
+          {{range $ev := .Notify.EventKeys}}
+          <label class="check-field"><input type="checkbox" name="webhook_events" value="{{$ev}}" checked><span><code>{{$ev}}</code></span></label>
+          {{end}}
+        </div>
+        <span class="field-hint">{{$.T "All events are subscribed by default. Alert case events are separate from per-report events."}}</span>
+      </fieldset>
+      <div><button class="btn btn-primary" type="submit">{{$.T "Add webhook"}}</button></div>
+    </form>
+  </details>
+</section>
+
+<section class="panel" id="psa">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "settings.psa"}}</h2>
+      <p class="panel-sub">{{$.T "Send ticket create/comment/close events to a generic PSA or helpdesk webhook when alert cases open, repeat or resolve. Responses may return"}} <code>ticketRef</code>/<code>ticketUrl</code> (or id/url fields) to link the ticket to the case; failed deliveries retry up to three times.</p>
+    </div>
+    {{if .PSA.Enabled}}<span class="badge badge-info"><span class="badge-dot" aria-hidden="true"></span>{{$.T "Enabled"}}</span>{{end}}
+  </div>
+  <form method="post" action="{{.Base}}/settings/psa" class="form-stack">
+    {{template "csrf" .}}
+    <label class="check-field"><input type="checkbox" name="psa_enabled" value="1"{{if .PSA.Enabled}} checked{{end}}><span>{{$.T "Enable PSA ticket webhook"}}</span></label>
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Provider label"}}</span><input class="input" type="text" name="psa_provider_name" maxlength="80" value="{{.PSA.ProviderName}}" placeholder="{{$.T "e.g. ConnectWise, Autotask, HaloPSA"}}"></label>
+      <label class="field grow"><span class="field-label">{{$.T "Webhook URL"}}</span><input class="input mono" type="url" name="psa_url" maxlength="1000" value="{{.PSA.URL}}" placeholder="https://psa.example/hooks/dupliconsole"></label>
+    </div>
+    <label class="field"><span class="field-label">{{$.T "Bearer token (optional)"}}</span><input class="input" type="password" name="psa_token" maxlength="1000" value="" autocomplete="new-password" placeholder="{{if .PSA.TokenSaved}}Saved — leave blank to keep{{else}}Optional Authorization: Bearer token{{end}}"><span class="field-hint">{{$.T "Stored encrypted and never rendered. Payloads include"}} <code>event</code> (<code>ticket.create</code>, <code>ticket.comment</code>, <code>ticket.close</code>), <code>alertCaseId</code>, <code>incident</code>, machine/backup names, ticket reference/url and <code>consoleUrl</code>.</span></label>
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Inbound callback secret (optional)"}}</span><input class="input" type="password" name="psa_callback_secret" maxlength="500" value="" autocomplete="new-password" placeholder="{{if .PSA.CallbackSecretSaved}}Saved — leave blank to keep{{else}}Required to accept ticket callbacks{{end}}"><span class="field-hint">{{$.T "PSA closes/acknowledges a ticket by POSTing JSON to the callback URL with header"}} <code>X-PSA-Secret</code> (or Bearer token): <code>{"event":"ticket.closed","ticketRef":"…"}</code> or <code>alertCaseId</code>. Accepted events: <code>ticket.closed</code>, <code>ticket.acknowledged</code>.</span></label>
+      <div class="field grow"><span class="field-label">{{$.T "Callback URL"}}</span><div class="copy-field"><code id="psa-callback-url">{{.PSA.CallbackURL}}</code><button class="btn btn-secondary btn-sm" type="button" data-copy-target="#psa-callback-url">{{template "icon-copy"}}<span>{{$.T "Copy"}}</span></button></div></div>
+    </div>
+    <div><button class="btn btn-secondary" type="submit">{{$.T "Save PSA settings"}}</button></div>
+  </form>
+</section>
+
+<section class="panel" id="console-version">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "DupliConsole version"}}</h2>
+      <p class="panel-sub">{{$.T "Current console version and newest image published at"}} <code>{{.ConsoleVersion.Image}}</code>. Checked once a day and on demand.</p>
+    </div>
+    {{if .ConsoleVersion.UpdateAvailable}}<span class="badge badge-info"><span class="badge-dot" aria-hidden="true"></span>{{$.T "Update"}} {{.ConsoleVersion.Latest}}</span>
+    {{else if and .ConsoleVersion.Latest (not .ConsoleVersion.Error)}}<span class="badge badge-success"><span class="badge-dot" aria-hidden="true"></span>{{$.T "Up to date"}}</span>{{end}}
+  </div>
+  {{if .ConsoleVersion.Error}}<p class="card-error">{{template "icon-alert"}}<span>{{.ConsoleVersion.Error}}</span></p>{{end}}
+  <div class="field-row version-check-row">
+    <div class="field grow"><span class="field-label">{{$.T "Current version"}}</span><strong>v{{.ConsoleVersion.Current}}</strong></div>
+    <div class="field grow"><span class="field-label">{{$.T "Latest image"}}</span><strong>{{if .ConsoleVersion.Latest}}v{{.ConsoleVersion.Latest}}{{else}}{{$.T "Not checked yet"}}{{end}}</strong></div>
+    <div class="field grow"><span class="field-label">{{$.T "Last checked"}}</span><span class="version-check-time">{{if .ConsoleVersion.CheckedAt}}{{.ConsoleVersion.CheckedAt}} UTC{{else}}{{$.T "Never"}}{{end}}</span></div>
+    <div class="filter-actions">
+      <form method="post" action="{{.Base}}/settings/console-version/refresh">
+        {{template "csrf" .}}
+        <button class="btn btn-secondary" type="submit">{{$.T "Check now"}}</button>
+      </form>
+    </div>
+  </div>
+  <p class="field-hint">{{$.T "Latest image:"}} <code>{{.ConsoleVersion.Image}}</code> · <a href="https://github.com/itsjuoum/dupliconsole" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="https://github.com/itsjuoum/dupliconsole/issues/new" target="_blank" rel="noopener noreferrer">{{$.T "Report an issue"}}</a></p>
+</section>
+
+<section class="panel" id="version">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "settings.version"}}</h2>
+      <p class="panel-sub">{{$.T "Cache the latest Duplicati version from an official update channel and highlight machines running older versions. Refreshes automatically on maintenance when enabled."}}</p>
+    </div>
+    {{if .Version.Latest}}<span class="badge badge-info"><span class="badge-dot" aria-hidden="true"></span>{{$.T "Latest"}} {{.Version.Latest}}</span>{{end}}
+  </div>
+  {{if .Version.Error}}<p class="card-error">{{template "icon-alert"}}<span>{{.Version.Error}}</span></p>{{end}}
+  <form method="post" action="{{.Base}}/settings/version" class="form-stack">
+    {{template "csrf" .}}
+    <div class="field-row">
+      <label class="field"><span class="field-label">{{$.T "Update channel"}}</span>
+        <select class="input select" name="version_channel">
+          {{range .Version.Channels}}<option value="{{.}}"{{if eq $.Version.Channel .}} selected{{end}}>{{categoryTitle .}}</option>{{end}}
+        </select>
+      </label>
+      <label class="field"><span class="field-label">{{$.T "Auto refresh (hours)"}}</span><input class="input" type="number" name="version_auto_hours" min="0" max="720" value="{{.Version.AutoHours}}"><span class="field-hint">{{$.T "0 disables automatic refresh; manual refresh still works."}}</span></label>
+      <div class="filter-actions">
+        <button class="btn btn-primary" type="submit">{{$.T "Save version channel"}}</button>
+        <button class="btn btn-secondary" type="submit" formaction="{{.Base}}/settings/version/refresh" formnovalidate>{{$.T "Refresh now"}}</button>
+      </div>
+    </div>
+  </form>
+  {{if .Version.Latest}}
+  <p class="field-hint">{{$.T "Cached"}} {{default .Version.LatestName "Duplicati"}} {{$.T "· version"}} {{.Version.Latest}}{{if .Version.ReleaseTime}} {{$.T "· released"}} {{.Version.ReleaseTime}}{{end}}{{if .Version.CheckedAt}} {{$.T "· checked"}} {{.Version.CheckedAt}} UTC{{end}}{{if gt .Version.OutdatedCount 0}} · {{.Version.OutdatedCount}} {{$.T "machine(s) older"}}{{end}}.</p>
+  {{else}}
+  <p class="field-hint">{{$.T "No version cached yet. Save a channel and refresh, or wait for automatic maintenance refresh."}}</p>
+  {{end}}
+</section>
+
+{{if not .Confidential}}
+<section class="panel" id="daily-summary">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "settings.daily_summary"}}</h2>
+      <p class="panel-sub">{{$.T "Sends one summary email each UTC day after the selected hour using the SMTP transport from"}} <code>.env</code>. Select an organization scope to roll up its machines, jobs, runs, alerts and sizes together with all sub-organizations; templates replace simple placeholders and empty templates use the built-in summary.</p>
+    </div>
+  </div>
+  <form method="post" action="{{.Base}}/settings/summary" class="form-stack">
+    {{template "csrf" .}}
+    <div class="field-row">
+      <label class="check-field"><input type="checkbox" name="summary_enabled" value="1"{{if .Summary.Enabled}} checked{{end}}><span>{{$.T "Enable daily summary"}}</span></label>
+      <label class="field"><span class="field-label">{{$.T "Send after (UTC hour)"}}</span>
+        <select class="input select" name="summary_hour">
+          {{range $h := (seq 0 23)}}<option value="{{$h}}"{{if eq $.Summary.Hour $h}} selected{{end}}>{{printf "%02d:00" $h}} UTC</option>{{end}}
+        </select>
+      </label>
+      <label class="field grow"><span class="field-label">{{$.T "Recipients"}}</span><input class="input" type="text" name="summary_recipients" maxlength="2000" value="{{.Summary.Recipients}}" placeholder="{{$.T "ops@example.com, owner@example.com"}}"></label>
+      <label class="field grow"><span class="field-label">{{$.T "Organization scope"}}</span>
+        <select class="input select" name="summary_organization">
+          {{range .Summary.Organizations}}<option value="{{.ID}}"{{if eq $.Summary.OrganizationID .ID}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+        <span class="field-hint">{{$.T "Totals include the selected organization and every descendant."}}</span>
+      </label>
+    </div>
+    <label class="field"><span class="field-label">{{$.T "Subject template"}}</span><input class="input" type="text" name="summary_subject" maxlength="200" value="{{.Summary.Subject}}" placeholder="DupliConsole daily summary — {{"{{date}}"}}"></label>
+    <label class="field"><span class="field-label">{{$.T "Body template"}}</span><textarea class="input mono" name="summary_body" rows="7" maxlength="10000" placeholder="{{$.T "Leave empty for the built-in summary"}}">{{.Summary.Body}}</textarea><span class="field-hint">{{$.T "Placeholders:"}} <code>{{"{{date}}"}}</code>, <code>{{"{{organization}}"}}</code>, <code>{{"{{organizationId}}"}}</code>, <code>{{"{{organizationCount}}"}}</code>, <code>{{"{{suborganizationRollups}}"}}</code>, <code>{{"{{machines}}"}}</code>, <code>{{"{{online}}"}}</code>, <code>{{"{{jobs}}"}}</code>, <code>{{"{{runs24}}"}}</code>, <code>{{"{{success24}}"}}</code>, <code>{{"{{warning24}}"}}</code>, <code>{{"{{failed24}}"}}</code>, <code>{{"{{openAlerts}}"}}</code>, <code>{{"{{overdue}}"}}</code>, <code>{{"{{restoreFailed}}"}}</code>, <code>{{"{{source}}"}}</code>, <code>{{"{{storage}}"}}</code>, <code>{{"{{uploaded}}"}}</code>, <code>{{"{{openProblems}}"}}</code>.</span></label>
+    <div class="panel-actions">
+      <button class="btn btn-primary" type="submit">{{$.T "Save daily summary"}}</button>
+      <button class="btn btn-secondary" type="submit" formaction="{{.Base}}/settings/summary/send" formnovalidate>{{$.T "Send summary now"}}</button>
+      {{if .Summary.LastSent}}<span class="field-hint">{{$.T "Last sent"}} {{.Summary.LastSent}} UTC</span>{{end}}
+    </div>
+  </form>
+</section>
+{{end}}
+
+<section class="panel" id="registration">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "settings.registration"}}</h2>
+        <p class="panel-sub">{{$.T "Give this URL to Duplicati agents, or append"}} <code>?enrollment_token=…</code> for automatic enrollment.</p>
+      </div>
+    </div>
+    <div class="copy-field">
+      <code id="settings-register-url">{{.Base}}/remotecontrol/register</code>
+      <button class="btn btn-secondary btn-sm" type="button" data-copy-target="#settings-register-url">{{template "icon-copy"}}<span>{{$.T "Copy"}}</span></button>
+    </div>
+    <dl class="about-list">
+      <div><dt>{{$.T "Console"}}</dt><dd>DupliConsole {{.AppVersion}}</dd></div>
+      <div><dt>{{$.T "Remote-control protocol"}}</dt><dd>{{$.T "Version 2 · no forwarded agent commands"}}</dd></div>
+      <div><dt>{{$.T "Scope"}}</dt><dd>{{$.T "Agent enrollment, encrypted connections, reporting settings and status ingestion; optional direct HTTP import and console-started task controls"}}</dd></div>
+    </dl>
+</section>
+</div>
+</div>
+{{end}}

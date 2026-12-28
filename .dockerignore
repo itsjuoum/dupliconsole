@@ -1,0 +1,6 @@
+.git
+.gitignore
+data
+test
+*.log
+dupliconsole

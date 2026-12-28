@@ -1,0 +1,232 @@
+{{define "content"}}
+<div id="live-region" data-live-url="{{.LiveURL}}">
+  {{$root := .}}
+  {{range $section := .Sections}}
+    {{if eq $section "summary"}}{{template "dashboardSummary" $root}}
+    {{else if eq $section "totals"}}{{template "dashboardTotals" $root}}
+    {{else if eq $section "chart"}}{{template "metricsPanel" $root}}
+    {{else if eq $section "live"}}{{template "dashboardLive" $root}}
+    {{else if eq $section "fleet"}}{{template "dashboardFleet" $root}}
+    {{else if eq $section "recent"}}{{template "dashboardRecent" $root}}
+    {{end}}
+  {{end}}
+</div>
+{{end}}
+
+{{define "dashboardSummary"}}
+<section class="stats-grid" aria-label="{{.T "dashboard.fleet_summary"}}">
+  <article class="stat-card">
+    <div class="stat-top">
+      <span class="stat-icon stat-icon-primary">{{template "icon-machines"}}</span>
+      <span class="stat-kicker">{{$.T "Fleet"}}</span>
+    </div>
+    <p class="stat-value">{{.ConnectedCount}}<span class="stat-denom"> / {{.ActiveCount}}</span></p>
+    <p class="stat-label">{{$.T "Machines online"}}</p>
+    <p class="stat-note">{{if eq .ActiveCount 0}}{{$.T "No machines enrolled yet"}}{{else if eq .ConnectedCount .ActiveCount}}{{$.T "Every enrolled machine is connected"}}{{else}}{{sub .ActiveCount .ConnectedCount}} {{$.T "offline"}}{{end}}</p>
+  </article>
+  <article class="stat-card">
+    <div class="stat-top">
+      <span class="stat-icon stat-icon-info{{if or (gt .RunningCount 0) (gt (len .Running) 0)}} stat-icon-spin{{end}}">{{template "icon-refresh"}}</span>
+      <span class="stat-kicker">{{$.T "Activity"}}</span>
+    </div>
+    <p class="stat-value">{{.RunningCount}}</p>
+    <p class="stat-label">{{$.T "Jobs running now"}}</p>
+    <p class="stat-note">{{.Success24h}} {{$.T "succeeded in the last 24 hours"}}</p>
+  </article>
+  <article class="stat-card">
+    <div class="stat-top">
+      <span class="stat-icon stat-icon-warning">{{template "icon-clock"}}</span>
+      <span class="stat-kicker">{{$.T "Enrollment"}}</span>
+    </div>
+    <p class="stat-value">{{.PendingCount}}</p>
+    <p class="stat-label">{{$.T "Awaiting approval"}}</p>
+    <p class="stat-note">{{if gt .PendingCount 0}}{{$.T "Review requests before their claim links expire"}}{{else}}{{$.T "No requests in the queue"}}{{end}}</p>
+  </article>
+  <article class="stat-card">
+    <div class="stat-top">
+      <span class="stat-icon {{if gt .Failed24h 0}}stat-icon-error{{else}}stat-icon-success{{end}}">{{if gt .Failed24h 0}}{{template "icon-alert"}}{{else}}{{template "icon-check"}}{{end}}</span>
+      <span class="stat-kicker">{{$.T "Last 24h"}}</span>
+    </div>
+    <p class="stat-value">{{.Failed24h}}</p>
+    <p class="stat-label">{{$.T "Failed runs"}}</p>
+    <p class="stat-note">{{.Runs24h}} {{if eq .Runs24h 1}}{{$.T "backup"}}{{else}}{{$.T "backups"}}{{end}} {{$.T "reported in total"}}</p>
+  </article>
+</section>
+{{end}}
+
+{{define "dashboardTotals"}}
+<section class="stats-grid" aria-label="{{.T "dashboard.fleet_totals"}}">
+  <article class="stat-card">
+    <div class="stat-top"><span class="stat-icon stat-icon-info">{{template "icon-jobs"}}</span><span class="stat-kicker">{{$.T "Jobs"}}</span></div>
+    <p class="stat-value">{{.TotalJobs}}</p>
+    <p class="stat-label">{{$.T "Backup jobs"}}</p>
+    <p class="stat-note">{{.TotalRuns}} {{$.T "retained runs across all machines"}}</p>
+  </article>
+  <article class="stat-card">
+    <div class="stat-top"><span class="stat-icon stat-icon-primary">{{template "icon-dashboard"}}</span><span class="stat-kicker">{{$.T "Source"}}</span></div>
+    <p class="stat-value">{{bytes .TotalSource}}</p>
+    <p class="stat-label">{{$.T "Latest source data"}}</p>
+    <p class="stat-note">{{$.T "Source size reported by each job's latest run"}}</p>
+  </article>
+  <article class="stat-card">
+    <div class="stat-top"><span class="stat-icon stat-icon-info">{{template "icon-jobs"}}</span><span class="stat-kicker">{{$.T "Destination"}}</span></div>
+    <p class="stat-value">{{bytes .TotalStorage}}</p>
+    <p class="stat-label">{{$.T "Reported storage"}}</p>
+    <p class="stat-note">{{bytes .TotalUploaded}} {{$.T "uploaded across retained runs"}}</p>
+  </article>
+  <article class="stat-card">
+    <div class="stat-top"><span class="stat-icon {{if gt .TotalOverdue 0}}stat-icon-error{{else}}stat-icon-success{{end}}">{{if gt .TotalOverdue 0}}{{template "icon-alert"}}{{else}}{{template "icon-check"}}{{end}}</span><span class="stat-kicker">{{$.T "Deadlines"}}</span></div>
+    <p class="stat-value">{{.TotalOverdue}}</p>
+    <p class="stat-label">{{$.T "Overdue backups / restore tests"}}</p>
+    <p class="stat-note">{{$.T "Active overdue alerts across the fleet"}}</p>
+  </article>
+</section>
+{{end}}
+
+{{define "dashboardLive"}}
+<div class="grid-two">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "dashboard.active_jobs"}}</h2>
+        <p class="panel-sub">{{$.T "Live progress reported by connected agents"}}</p>
+      </div>
+      <a class="panel-link" href="{{.Base}}/jobs?status=running">{{$.T "All running"}} <span aria-hidden="true">→</span></a>
+    </div>
+    {{if .Running}}
+    <ul class="run-cards">
+      {{range .Running}}
+      <li class="run-card">
+        <div class="run-card-head">
+          <div class="run-card-title">
+            <span class="avatar avatar-sm">{{initial .BackupName}}</span>
+            <div><a class="item-title" href="{{.Href}}">{{default .BackupName .BackupID}}</a><span class="item-sub">{{default .MachineName "Unknown machine"}} {{$.T "· started"}} {{reltime .StartedAt}}</span></div>
+          </div>
+          <span class="run-percent">{{.ProgressPct}}%</span>
+        </div>
+        <progress class="progress" max="100" value="{{.ProgressPct}}">{{.ProgressPct}}%</progress>
+        <div class="run-card-meta">
+          <span>{{default .Phase "Starting"}}</span>
+          <span>{{.FilesProcessed}} / {{.FilesTotal}} {{$.T "files"}}</span>
+          <span>{{bytes .BytesProcessed}} / {{bytes .BytesTotal}}</span>
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <div class="empty-inline">
+      <span class="empty-icon-sm">{{template "icon-check"}}</span>
+      <div><strong>{{$.T "No backups are running"}}</strong><span>{{$.T "Active runs will appear here as soon as an agent reports progress."}}</span></div>
+    </div>
+    {{end}}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "dashboard.pending_approvals"}}</h2>
+        <p class="panel-sub">{{$.T "Machines waiting to be enrolled"}}</p>
+      </div>
+      <a class="panel-link" href="{{.Base}}/machines">{{$.T "Machines"}} <span aria-hidden="true">→</span></a>
+    </div>
+    {{if .Pending}}
+    <ul class="pending-list">
+      {{range .Pending}}
+      <li class="pending-row">
+        <div class="pending-info">
+          <span class="avatar avatar-sm">{{initial .MachineName}}</span>
+          <div>
+            <strong>{{.MachineName}}</strong>
+            <span>{{default .OS "Unknown OS"}} {{$.T "· Duplicati"}} {{default .Version "unknown"}} {{$.T "· expires"}} {{reltime .ExpiresAt}}</span>
+          </div>
+        </div>
+        <div class="pending-actions">
+          <form method="post" action="{{$.Base}}/enrollments/{{.ID}}/approve">
+            {{template "csrf" $}}
+            <button class="btn btn-primary btn-sm" type="submit">{{$.T "Approve"}}</button>
+          </form>
+          <form method="post" action="{{$.Base}}/enrollments/{{.ID}}/reject">
+            {{template "csrf" $}}
+            <button class="btn btn-quiet btn-sm" type="submit">{{$.T "Reject"}}</button>
+          </form>
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <div class="empty-inline">
+      <span class="empty-icon-sm">{{template "icon-shield"}}</span>
+      <div><strong>{{$.T "Nothing waiting"}}</strong><span>{{$.T "New machines appear here unless they use a single-use enrollment token."}}</span></div>
+    </div>
+    {{end}}
+  </section>
+</div>
+{{end}}
+
+{{define "dashboardFleet"}}
+<div class="grid-two">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "nav.machines"}}</h2>
+        <p class="panel-sub">{{$.T "Connection health at a glance"}}</p>
+      </div>
+      <a class="panel-link" href="{{.Base}}/machines">{{$.T "View all"}} <span aria-hidden="true">→</span></a>
+    </div>
+    {{if .Machines}}
+    <ul class="machine-list">
+      {{range .Machines}}
+      <li class="machine-row">
+        <a class="machine-row-main" href="{{.Href}}">
+          <span class="avatar">{{initial .MachineName}}</span>
+          <span class="machine-row-text"><strong>{{.MachineName}}</strong><span>{{default .OS "Unknown OS"}} · {{default .Version "unknown version"}}</span></span>
+        </a>
+        <div class="machine-row-side">
+          {{template "statusBadge" .}}
+          <span class="row-time">{{if .LastSeenAt}}{{$.T "Seen"}} {{reltime .LastSeenAt}}{{else}}{{$.T "Never connected"}}{{end}}</span>
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <div class="empty-state compact">
+      <span class="empty-icon">{{template "icon-machines"}}</span>
+      <h3>{{$.T "No machines yet"}}</h3>
+      <p>{{$.T "Register a Duplicati agent against this console URL, or create an enrollment token in Settings."}}</p>
+      <code class="code-block">{{.Base}}/remotecontrol/register</code>
+    </div>
+    {{end}}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "dashboard.recent_activity"}}</h2>
+        <p class="panel-sub">{{$.T "Connections, enrollments and backup outcomes"}}</p>
+      </div>
+      <a class="panel-link" href="{{.Base}}/events">{{$.T "Event logs"}} <span aria-hidden="true">→</span></a>
+    </div>
+    {{if .Events}}
+    {{template "eventFeed" .Events}}
+    {{else}}
+    <div class="empty-inline">
+      <span class="empty-icon-sm">{{template "icon-events"}}</span>
+      <div><strong>{{$.T "No events yet"}}</strong><span>{{$.T "Console activity will be recorded here."}}</span></div>
+    </div>
+    {{end}}
+  </section>
+</div>
+{{end}}
+
+{{define "dashboardRecent"}}
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "dashboard.recent_runs"}}</h2>
+      <p class="panel-sub">{{$.T "Completion reports and activity snapshots from every machine"}}</p>
+    </div>
+    <a class="panel-link" href="{{.Base}}/jobs">{{$.T "All backup jobs"}} <span aria-hidden="true">→</span></a>
+  </div>
+  {{template "runTable" .RecentTable}}
+</section>
+{{end}}

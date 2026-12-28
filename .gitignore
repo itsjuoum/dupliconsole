@@ -1,0 +1,8 @@
+/data/*
+!/data/.gitkeep
+/dupliconsole
+*.log
+.env
+/test/integration/certs/
+/test/integration/.env
+/test/fixtures/generated/

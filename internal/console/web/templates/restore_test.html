@@ -1,0 +1,119 @@
+{{define "content"}}
+{{$t := .Test}}
+<a class="back-link" href="{{.Base}}/machines/{{$t.MachineID}}#restore-tests">← {{default $t.MachineName "Machine"}} {{$.T "restore tests"}}</a>
+<section class="panel run-hero">
+  <div class="run-hero-head">
+    <div class="run-hero-title">
+      <span class="avatar avatar-lg">{{initial (default $t.BackupName $t.BackupID)}}</span>
+      <div>
+        <div class="machine-hero-title">
+          <h2>{{$.T "Restore test ·"}} {{default $t.BackupName $t.BackupID}}</h2>
+          <span class="badge badge-{{$t.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{$t.StatusLabel}}</span>
+        </div>
+        <p>{{$.T "On"}} <a href="{{.Base}}/machines/{{$t.MachineID}}">{{default $t.MachineName "Unknown machine"}}</a> {{$.T "· started"}} {{datetime $t.StartedAt}} {{$.T "· ended"}} {{datetime $t.EndedAt}}</p>
+      </div>
+    </div>
+    <div class="run-hero-percent">
+      <strong>{{$t.FilesPassed}} / {{$t.FilesTested}}</strong>
+      <span>{{$.T "files passed"}}</span>
+    </div>
+  </div>
+  <div class="run-hero-foot">
+    <span>{{$.T "Mode"}} {{default $t.Mode "—"}}</span>
+    <span>{{$.T "Version tested"}} {{if gt $t.TestedVersion 0}}{{$t.TestedVersion}}{{else}}—{{end}}</span>
+    <span>{{$.T "Duration"}} {{$t.Duration}}</span>
+    {{if $t.StoppedEarly}}<span>{{$.T "Stopped early"}}</span>{{end}}
+    {{if $t.DatabaseRecreated}}<span>{{$.T "Temporary database recreated from remote"}}</span>{{end}}
+  </div>
+</section>
+
+{{if $t.ErrorMessage}}
+<div class="alert alert-error" role="alert">{{template "icon-alert"}}<div><strong>{{$.T "Restore test problem"}}</strong><p>{{$t.ErrorMessage}}</p></div></div>
+{{end}}
+
+<section class="metrics-grid" aria-label="{{$.T "Restore test metrics"}}">
+  <article class="metric-card"><span class="metric-label">{{$.T "Files tested"}}</span><strong>{{$t.FilesTested}}</strong><span class="metric-note">{{$.T "Sample chosen by the client"}}</span></article>
+  <article class="metric-card"><span class="metric-label">{{$.T "Passed"}}</span><strong>{{$t.FilesPassed}}</strong><span class="metric-note">{{$.T "Restored files matched"}}</span></article>
+  <article class="metric-card"><span class="metric-label">{{$.T "Failed"}}</span><strong>{{$t.FilesFailed}}</strong><span class="metric-note">{{$.T "Content, size or metadata mismatch"}}</span></article>
+  <article class="metric-card"><span class="metric-label">{{$.T "Skipped"}}</span><strong>{{$t.FilesSkipped}}</strong><span class="metric-note">{{$.T "Not verified"}}</span></article>
+  <article class="metric-card"><span class="metric-label">{{$.T "Bytes restored"}}</span><strong>{{if gt $t.BytesRestored 0}}{{bytes $t.BytesRestored}}{{else}}—{{end}}</strong><span class="metric-note">{{$.T "Restored to scratch space"}}</span></article>
+  <article class="metric-card"><span class="metric-label">{{$.T "Bytes downloaded"}}</span><strong>{{if gt $t.BytesDownloaded 0}}{{bytes $t.BytesDownloaded}}{{else}}—{{end}}</strong><span class="metric-note">{{$t.RemoteVolumes}} {{$.T "remote volume(s)"}}</span></article>
+  <article class="metric-card"><span class="metric-label">{{$.T "Seed"}}</span><strong>{{$t.Seed}}</strong><span class="metric-note">{{$.T "Random sample seed"}}</span></article>
+</section>
+
+{{if $t.Issues}}
+<section class="panel panel-warning">
+  <div class="panel-head"><div><h2>{{$.T "Failed files"}}</h2><p class="panel-sub">{{len $t.Issues}} {{$.T "reported problem(s)"}}</p></div></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">{{$.T "Path"}}</th><th scope="col">{{$.T "Problem"}}</th><th scope="col">{{$.T "Expected"}}</th><th scope="col">{{$.T "Actual"}}</th></tr></thead>
+      <tbody>
+        {{range $t.Issues}}
+        <tr>
+          <td data-label="Path"><span class="mono small">{{default .Path "—"}}</span></td>
+          <td data-label="Problem">{{default .Reason "—"}}</td>
+          <td data-label="Expected" class="truncate" title="{{.Expected}}">{{default .Expected "—"}}</td>
+          <td data-label="Actual" class="truncate" title="{{.Actual}}">{{default .Actual "—"}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{end}}
+
+{{if $t.SourceDiffs}}
+<section class="panel">
+  <div class="panel-head"><div><h2>{{$.T "Source differences"}}</h2><p class="panel-sub">{{$.T "Compared with the live source because restore-test-compare-source is enabled"}}</p></div></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">{{$.T "Path"}}</th><th scope="col">{{$.T "Reason"}}</th><th scope="col">{{$.T "Expected"}}</th><th scope="col">{{$.T "Actual"}}</th></tr></thead>
+      <tbody>
+        {{range $t.SourceDiffs}}
+        <tr>
+          <td data-label="Path"><span class="mono small">{{default .Path "—"}}</span></td>
+          <td data-label="Reason">{{default .Reason "—"}}</td>
+          <td data-label="Expected" class="truncate" title="{{.Expected}}">{{default .Expected "—"}}</td>
+          <td data-label="Actual" class="truncate" title="{{.Actual}}">{{default .Actual "—"}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</section>
+{{end}}
+
+{{if or $t.Warnings $t.Errors}}
+<div class="grid-two">
+  {{if $t.Warnings}}<section class="panel"><div class="panel-head"><div><h2>{{$.T "Warnings"}}</h2><p class="panel-sub">{{len $t.Warnings}} {{$.T "reported"}}</p></div></div><pre class="log-output">{{range $t.Warnings}}{{.}}
+{{end}}</pre></section>{{end}}
+  {{if $t.Errors}}<section class="panel panel-warning"><div class="panel-head"><div><h2>{{$.T "Errors"}}</h2><p class="panel-sub">{{len $t.Errors}} {{$.T "reported"}}</p></div></div><pre class="log-output">{{range $t.Errors}}{{.}}
+{{end}}</pre></section>{{end}}
+</div>
+{{end}}
+
+{{if $t.Logs}}
+<section class="panel">
+  <div class="panel-head"><div><h2>{{$.T "Restore test log"}}</h2><p class="panel-sub">{{$.T "As included in the completion report"}}</p></div></div>
+  <pre class="log-output">{{range $t.Logs}}{{.}}
+{{end}}</pre>
+</section>
+{{end}}
+
+<section class="panel">
+  <div class="panel-head"><div><h2>{{$.T "Test identity"}}</h2><p class="panel-sub">{{$.T "Stored with the restore test result"}}</p></div></div>
+  <dl class="detail-grid">
+    <div><dt>{{$.T "Test ID"}}</dt><dd class="mono">{{$t.ID}}</dd></div>
+    <div><dt>{{$.T "Backup job"}}</dt><dd>{{default $t.BackupName "—"}}</dd></div>
+    <div><dt>{{$.T "Backup ID"}}</dt><dd class="mono">{{default $t.BackupID "—"}}</dd></div>
+    <div><dt>{{$.T "Machine"}}</dt><dd><a href="{{.Base}}/machines/{{$t.MachineID}}">{{default $t.MachineName "Unknown machine"}}</a></dd></div>
+    <div><dt>{{$.T "Parsed result"}}</dt><dd>{{default $t.Result "—"}}</dd></div>
+    <div><dt>{{$.T "Started"}}</dt><dd>{{datetime $t.StartedAt}}</dd></div>
+    <div><dt>{{$.T "Ended"}}</dt><dd>{{datetime $t.EndedAt}}</dd></div>
+  </dl>
+  <details class="disclosure">
+    <summary>{{$.T "Raw restore test report JSON"}}</summary>
+    <pre class="log-output">{{$t.ReportJSON}}</pre>
+  </details>
+</section>
+{{end}}

@@ -1,0 +1,84 @@
+{{define "content"}}
+<nav class="page-tabs" aria-label="{{$.T "Machine management"}}">
+  <a href="{{.Base}}/machines">{{$.T "Machines"}}</a>
+  <a class="is-active" href="{{.Base}}/configs" aria-current="page">{{$.T "Configurations"}}</a>
+  <a href="{{.Base}}/links">{{$.T "Links"}}</a>
+</nav>
+
+{{if .NewKey}}
+<section class="panel token-reveal" aria-labelledby="new-key-title">
+  <div class="token-reveal-head">
+    <span class="stat-icon stat-icon-success">{{template "icon-check"}}</span>
+    <div>
+      <h2 id="new-key-title">{{$.T "Encryption key generated for"}} {{.NewKeyLabel}}</h2>
+      <p>{{$.T "This key is shown only once. Copy it to a safe place; without it the backup cannot be restored outside the console."}}</p>
+    </div>
+  </div>
+  <div class="copy-field copy-field-strong">
+    <input class="input mono" id="new-config-key" type="text" readonly value="{{.NewKey}}" aria-label="{{$.T "Generated encryption key"}}">
+    <button class="btn btn-primary" type="button" data-copy-target="#new-config-key">{{template "icon-copy"}}<span>{{$.T "Copy key"}}</span></button>
+  </div>
+</section>
+{{end}}
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "Backup configurations"}}</h2>
+      <p class="panel-sub">{{$.T "Define a backup once and push it to assigned machines or registration links. Submitted configurations are sent to machines with the remote-control settings update."}}</p>
+    </div>
+    <a class="btn btn-primary" href="{{.Base}}/configs/new">{{template "icon-plus"}}<span>{{$.T "Create config"}}</span></a>
+  </div>
+  <form method="post" action="{{.Base}}/configs/import" enctype="multipart/form-data" class="config-import-form">
+    {{template "csrf" .}}
+    <label class="field config-import-field"><span class="field-label">{{$.T "Configuration file"}}</span><input class="input" type="file" name="config_file" accept=".cfg,.json" required></label>
+    <button class="btn btn-secondary" type="submit">{{$.T "Import config"}}</button>
+    <span class="field-hint">{{$.T "Duplicati .cfg or .json export; imported as a draft for review."}}</span>
+  </form>
+  <div class="list-toolbar">
+    <form method="get" action="{{.Base}}/configs" class="machine-search" role="search">
+      {{if .ShowDrafts}}<input type="hidden" name="drafts" value="1">{{end}}
+      <input class="input" type="search" name="q" value="{{.Search}}" placeholder="{{$.T "Search names, destinations or descriptions"}}" aria-label="{{$.T "Search configurations"}}">
+      <button class="btn btn-secondary btn-sm" type="submit">{{$.T "Search"}}</button>
+      {{if .Search}}<a class="panel-link" href="{{.Base}}/configs{{if .ShowDrafts}}?drafts=1{{end}}">{{$.T "Clear"}}</a>{{end}}
+    </form>
+    <span class="toolbar-meta">
+      <a class="tag-chip{{if not .ShowDrafts}} is-active{{end}}" href="{{.Base}}/configs{{if .Search}}?q={{urlquery .Search}}{{end}}">{{$.T "Submitted"}}</a>
+      <a class="tag-chip{{if .ShowDrafts}} is-active{{end}}" href="{{.Base}}/configs?drafts=1{{if .Search}}&q={{urlquery .Search}}{{end}}">{{$.T "Show drafts ("}}{{.DraftCount}})</a>
+    </span>
+  </div>
+  {{if .Configs}}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">{{$.T "Configuration"}}</th><th scope="col">{{$.T "Destination"}}</th><th scope="col">{{$.T "Schedule"}}</th><th scope="col">{{$.T "Status"}}</th><th scope="col">{{$.T "Assigned"}}</th><th scope="col">{{$.T "Not applied"}}</th><th scope="col">{{$.T "Updated"}}</th><th scope="col" class="cell-actions">{{$.T "Actions"}}</th></tr></thead>
+      <tbody>
+        {{range .Configs}}
+        <tr>
+          <td data-label="Configuration"><strong>{{.Name}}</strong>{{if .Description}}<span class="item-sub">{{clip .Description 90}}</span>{{end}}</td>
+          <td data-label="Destination"><span class="mono small">{{clip .Destination 48}}</span></td>
+          <td data-label="Schedule">{{.ScheduleSummary}}</td>
+          <td data-label="Status"><span class="badge badge-{{.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{if eq .Status "submitted"}}{{$.T "Submitted"}}{{else}}{{$.T "Draft"}}{{end}}</span></td>
+          <td data-label="Assigned" class="num">{{.AssignedCount}}</td>
+          <td data-label="Not applied">{{if gt .MissingCount 0}}<a class="badge badge-warning" href="{{$.Base}}/machines">{{.MissingCount}} {{$.T "machine(s)"}}</a>{{else}}<span class="muted">—</span>{{end}}</td>
+          <td data-label="Updated">{{reltime .UpdatedAt}}</td>
+          <td data-label="Actions" class="cell-actions">
+            <a class="btn btn-secondary btn-sm" href="{{$.Base}}/configs/{{.ID}}">{{$.T "Edit"}}</a>
+            <form method="post" action="{{$.Base}}/configs/{{.ID}}/archive" data-confirm="Archive {{.Name}}? It must be unassigned from machines and active links first. Remote backup files are not deleted.">
+              {{template "csrf" $}}
+              <button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Archive"}}</button>
+            </form>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <div class="empty-state compact">
+    <span class="empty-icon">{{template "icon-jobs"}}</span>
+    <h3>{{$.T "No backup configurations yet"}}</h3>
+    <p>{{$.T "Create a configuration to describe the backup sources, destination, schedule, retention and encryption once, then assign it to machines or registration links."}}</p>
+  </div>
+  {{end}}
+</section>
+{{end}}

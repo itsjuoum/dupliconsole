@@ -1,0 +1,152 @@
+{{define "content"}}
+<nav class="page-tabs" aria-label="{{$.T "Alert Center"}}">
+  <a href="{{.Base}}/alerts">{{$.T "Alerts"}}</a>
+  <a href="{{.Base}}/cases">{{$.T "Cases"}}</a>
+  <a class="is-active" href="{{.Base}}/monitoring" aria-current="page">{{$.T "Monitoring"}}</a>
+</nav>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "Monitoring profiles"}} <span class="count-pill">{{len .Profiles}}</span></h2>
+      <p class="panel-sub">{{$.T "Watch missed backups, unusual changed-file counts and abnormal backup durations. The analysis learns each backup's normal median and variation on a log scale, ignores failed backups for file/duration checks, adopts a new level after three reports in the same direction, and tracks slow increases in duration."}}</p>
+    </div>
+  </div>
+  {{if .Profiles}}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">{{$.T "Profile"}}</th><th scope="col">{{$.T "Type"}}</th><th scope="col">{{$.T "Settings"}}</th><th scope="col">{{$.T "Applies to"}}</th><th scope="col">{{$.T "State"}}</th><th scope="col"></th></tr></thead>
+      <tbody>
+        {{range .Profiles}}
+        <tr>
+          <td data-label="Profile"><strong>{{.Name}}</strong><span class="item-sub">{{$.T "Created"}} {{reltime .CreatedAt}}</span></td>
+          <td data-label="Type"><span class="chip">{{.KindLabel}}</span></td>
+          <td data-label="Settings">{{.ActionSummary}}</td>
+          <td data-label="Applies to">{{.FilterSummary}}</td>
+          <td data-label="State"><span class="badge badge-{{if .Enabled}}success{{else}}muted{{end}}"><span class="badge-dot" aria-hidden="true"></span>{{if .Enabled}}{{$.T "Enabled"}}{{else}}{{$.T "Disabled"}}{{end}}</span></td>
+          <td class="cell-actions">
+            <a class="btn btn-secondary btn-sm" href="{{$.Base}}/monitoring?profile={{.ID}}#profile-form">{{$.T "Edit"}}</a>
+            <form method="post" action="{{$.Base}}/monitoring/profiles/{{.ID}}/delete" data-confirm="Delete monitoring profile {{.Name}}? Its alerts will be resolved.">
+              {{template "csrf" $}}
+              <button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Delete"}}</button>
+            </form>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <div class="empty-inline"><div><strong>{{$.T "No monitoring profiles yet"}}</strong><span>{{$.T "Create a profile below to analyze missed backups, changed-file counts or durations. No backup is analyzed until a profile applies."}}</span></div></div>
+  {{end}}
+  {{$p := .EditProfile}}
+  <form id="profile-form" method="post" action="{{if $p.ID}}{{.Base}}/monitoring/profiles/{{$p.ID}}{{else}}{{.Base}}/monitoring/profiles{{end}}" class="form-stack">
+    {{template "csrf" .}}
+    <h3>{{if $p.ID}}{{$.T "Edit profile ·"}} {{$p.Name}}{{else}}{{$.T "Create profile"}}{{end}}</h3>
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Profile name"}}</span><input class="input" type="text" name="name" maxlength="120" value="{{$p.Name}}" required placeholder="{{$.T "e.g. Laptop missed backups"}}"></label>
+      <label class="field"><span class="field-label">{{$.T "Type"}}</span>
+        <select class="input select" name="kind">
+          <option value="missed"{{if eq $p.Kind "missed"}} selected{{end}}>{{$.T "Backup was missed"}}</option>
+          <option value="modified_files"{{if eq $p.Kind "modified_files"}} selected{{end}}>{{$.T "Number of modified files"}}</option>
+          <option value="duration"{{if eq $p.Kind "duration"}} selected{{end}}>{{$.T "Backup duration"}}</option>
+        </select>
+      </label>
+      <label class="field"><span class="field-label">{{$.T "Initial learning reports"}}</span><input class="input" type="number" name="learning_reports" min="3" max="100" value="{{$p.LearningReports}}" required></label>
+      <label class="field"><span class="field-label">{{$.T "Threshold %"}}</span><input class="input" type="number" name="threshold_percent" min="1" max="99" value="{{$p.ThresholdPercent}}" required><span class="field-hint">{{$.T "Smallest reportable change from expected."}}</span></label>
+      <label class="field"><span class="field-label">{{$.T "Tolerance"}}</span><input class="input" type="number" name="tolerance" min="1" max="10" value="{{$p.Tolerance}}" required><span class="field-hint">{{$.T "How far outside normal variation before reporting."}}</span></label>
+    </div>
+    <div class="field-row">
+      <label class="check-field"><input type="checkbox" name="enabled" value="1"{{if $p.Enabled}} checked{{end}}><span>{{$.T "Enabled"}}</span></label>
+      <label class="field grow"><span class="field-label">{{$.T "Machine name pattern"}}</span><input class="input mono" type="text" name="machine_pattern" maxlength="1000" value="{{$p.MachinePattern}}" placeholder="Office-*,Laptop-*"></label>
+      <label class="field grow"><span class="field-label">{{$.T "Backup name pattern"}}</span><input class="input mono" type="text" name="backup_pattern" maxlength="1000" value="{{$p.BackupPattern}}" placeholder="*Documents*"></label>
+    </div>
+    <div class="grant-grid">
+      <fieldset class="grant-card">
+        <legend>{{$.T "Limit to machines (optional)"}}</legend>
+        {{range .Machines}}<label class="check-field"><input type="checkbox" name="machine_ids" value="{{.ID}}"{{if index $p.SelectedMachines .ID}} checked{{end}}><span>{{.DisplayName}}</span></label>{{else}}<span class="muted">{{$.T "No machines registered."}}</span>{{end}}
+      </fieldset>
+      <fieldset class="grant-card">
+        <legend>{{$.T "Limit to backups (optional)"}}</legend>
+        {{range .Backups}}<label class="check-field"><input type="checkbox" name="backup_refs" value="{{.Key}}"{{if index $p.SelectedBackups .Key}} checked{{end}}><span>{{.Label}}</span></label>{{else}}<span class="muted">{{$.T "No backup jobs have reported yet."}}</span>{{end}}
+      </fieldset>
+    </div>
+    <p class="field-hint">{{$.T "With no filters the profile applies to all backups. Any matching filter selects the backup; a backup can match more than one monitoring profile."}}</p>
+    <div><button class="btn btn-primary" type="submit">{{if $p.ID}}{{$.T "Save profile"}}{{else}}{{$.T "Create profile"}}{{end}}</button></div>
+  </form>
+</section>
+
+<section class="panel" id="preview">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "Preview settings"}}</h2>
+      <p class="panel-sub">{{$.T "Replay the analysis over one backup's recent reports using the settings below. Nothing is saved from this form. Learning reports at the start are grey; red dots would have been reported."}}</p>
+    </div>
+  </div>
+  <form method="get" action="{{.Base}}/monitoring#preview" class="form-stack">
+    <input type="hidden" name="preview" value="1">
+    <div class="field-row">
+      <label class="field"><span class="field-label">{{$.T "Type"}}</span>
+        <select class="input select" name="kind">
+          <option value="missed"{{if eq .PreviewKind "missed"}} selected{{end}}>{{$.T "Backup was missed"}}</option>
+          <option value="modified_files"{{if eq .PreviewKind "modified_files"}} selected{{end}}>{{$.T "Number of modified files"}}</option>
+          <option value="duration"{{if eq .PreviewKind "duration"}} selected{{end}}>{{$.T "Backup duration"}}</option>
+        </select>
+      </label>
+      <label class="field"><span class="field-label">{{$.T "Learning reports"}}</span><input class="input" type="number" name="learning" min="3" max="100" value="{{.PreviewLearning}}"></label>
+      <label class="field"><span class="field-label">{{$.T "Threshold %"}}</span><input class="input" type="number" name="threshold" min="1" max="99" value="{{.PreviewThreshold}}"></label>
+      <label class="field"><span class="field-label">{{$.T "Tolerance"}}</span><input class="input" type="number" name="tolerance" min="1" max="10" value="{{.PreviewTolerance}}"></label>
+      <label class="field grow"><span class="field-label">{{$.T "Backup to preview"}}</span>
+        <select class="input select" name="backup">
+          {{range .Backups}}<option value="{{.Key}}"{{if eq $.PreviewBackup .Key}} selected{{end}}>{{.Label}}</option>{{else}}<option value="">{{$.T "No reported backups available"}}</option>{{end}}
+        </select>
+      </label>
+      <div class="filter-actions"><button class="btn btn-secondary" type="submit">{{$.T "Preview"}}</button></div>
+    </div>
+  </form>
+  {{if .Preview}}
+  {{$pv := .Preview}}
+  <div class="panel-head"><div><h3>{{$pv.Title}} {{$.T "preview"}}</h3><p class="panel-sub">{{$pv.Subtitle}}</p></div><span class="chart-summary">{{$pv.Summary}}</span></div>
+  {{if $pv.HasData}}
+  <article class="chart-card">
+    <div class="chart-head"><div><strong>{{$.T "Measured, expected and normal range"}}</strong><span>{{$.T "Hover or focus a point for the exact measured value, expected value, range and verdict"}}</span></div></div>
+    <svg class="line-chart" viewBox="0 0 360 88" role="img" aria-label="{{$pv.Title}} preview">
+      <line x1="6" y1="24" x2="354" y2="24" class="chart-gridline"></line>
+      <line x1="6" y1="52" x2="354" y2="52" class="chart-gridline"></line>
+      <line x1="6" y1="80" x2="354" y2="80" class="chart-axis"></line>
+      {{if $pv.Band}}<polygon points="{{$pv.Band}}" class="monitor-band"></polygon>{{end}}
+      {{if $pv.ExpectedLine}}<polyline points="{{$pv.ExpectedLine}}" class="line-series line-muted"></polyline>{{end}}
+      <polyline points="{{$pv.MeasuredLine}}" class="line-series line-primary"></polyline>
+      {{range $pv.Points}}
+      <circle cx="{{.X}}" cy="{{.Y}}" r="3.2" class="chart-point {{if .Flagged}}point-failed{{else if .Learning}}point-learning{{else if .NewLevel}}point-warning{{else}}point-primary{{end}}" tabindex="0" role="img" aria-label="{{.Label}}: {{.Tooltip}}" data-chart-label="{{.Label}}" data-chart-value="{{.Tooltip}}"><title>{{.Label}}: {{.Tooltip}}</title></circle>
+      {{end}}
+    </svg>
+    <div class="success-legend">
+      <span><i class="legend-dot dot-primary"></i>{{$.T "Measured"}}</span>
+      <span>{{$.T "Expected (dashed)"}}</span>
+      <span>{{$.T "Normal range (shaded)"}}</span>
+      <span><i class="legend-dot dot-failed"></i>{{$.T "Reported"}}</span>
+      <span><i class="legend-dot dot-muted"></i>{{$.T "Learning"}}</span>
+    </div>
+  </article>
+  {{if $pv.ShowSlow}}
+  <article class="chart-card">
+    <div class="chart-head"><div><strong>{{$.T "Accumulated increase"}}</strong><span>{{$.T "Duration increases add to the sum and faster backups take from it; crossing the dashed limit reports a slow increase and resets the sum"}}</span></div></div>
+    <svg class="line-chart" viewBox="0 0 360 88" role="img" aria-label="{{$.T "Accumulated increase preview"}}">
+      <line x1="6" y1="24" x2="354" y2="24" class="chart-gridline"></line>
+      <line x1="6" y1="52" x2="354" y2="52" class="chart-gridline"></line>
+      <line x1="6" y1="80" x2="354" y2="80" class="chart-axis"></line>
+      <line x1="6" y1="{{$pv.SlowLimitY}}" x2="354" y2="{{$pv.SlowLimitY}}" class="line-limit"></line>
+      <polyline points="{{$pv.SlowLine}}" class="line-series line-primary"></polyline>
+      {{range $pv.SlowPoints}}
+      <circle cx="{{.X}}" cy="{{.Y}}" r="2.6" class="chart-point point-primary" tabindex="0" role="img" aria-label="{{.Title}}" data-chart-label="{{.Label}}" data-chart-value="{{.Display}}"><title>{{.Title}}</title></circle>
+      {{end}}
+    </svg>
+  </article>
+  {{end}}
+  {{else}}
+  <div class="empty-inline"><div><strong>{{$pv.Summary}}</strong><span>{{$.T "Choose another backup or type, or wait for more backup reports."}}</span></div></div>
+  {{end}}
+  {{end}}
+</section>
+{{end}}

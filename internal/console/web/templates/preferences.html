@@ -1,0 +1,210 @@
+{{define "content"}}
+<div class="page-heading">
+  <div>
+    <h2>{{.T "prefs.title"}}</h2>
+    <p class="page-sub">{{.T "prefs.subtitle"}}</p>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "prefs.display_title"}}</h2>
+      <p class="panel-sub">{{.T "prefs.display_sub"}}</p>
+    </div>
+  </div>
+  <form method="post" action="{{.Base}}/preferences" class="form-stack">
+    {{template "csrf" .}}
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{.T "prefs.theme"}}</span>
+        <select class="input select" name="theme">
+          <option value="system"{{if eq .Prefs.Theme "system"}} selected{{end}}>{{.T "prefs.theme_system"}}</option>
+          <option value="light"{{if eq .Prefs.Theme "light"}} selected{{end}}>{{.T "prefs.theme_light"}}</option>
+          <option value="dark"{{if eq .Prefs.Theme "dark"}} selected{{end}}>{{.T "prefs.theme_dark"}}</option>
+        </select>
+      </label>
+      <label class="field grow"><span class="field-label">{{.T "prefs.density"}}</span>
+        <select class="input select" name="density">
+          <option value="comfortable"{{if eq .Prefs.Density "comfortable"}} selected{{end}}>{{.T "prefs.density_comfortable"}}</option>
+          <option value="compact"{{if eq .Prefs.Density "compact"}} selected{{end}}>{{.T "prefs.density_compact"}}</option>
+        </select>
+      </label>
+      <label class="field grow"><span class="field-label">{{.T "prefs.language"}}</span>
+        <select class="input select" name="language">
+          {{range .Languages}}<option value="{{.Code}}"{{if eq $.Prefs.Language .Code}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+        <span class="field-hint">{{$.T "Navigation, login and preference labels are localized; remaining page body text is still being migrated."}}</span>
+      </label>
+    </div>
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{.T "prefs.landing"}}</span>
+        <select class="input select" name="landing">
+          <option value="dashboard"{{if eq .Prefs.Landing "dashboard"}} selected{{end}}>{{$.T "Overview"}}</option>
+          <option value="machines"{{if eq .Prefs.Landing "machines"}} selected{{end}}>{{$.T "Machines"}}</option>
+          <option value="jobs"{{if eq .Prefs.Landing "jobs"}} selected{{end}}>{{$.T "Backup Jobs"}}</option>
+          <option value="alerts"{{if eq .Prefs.Landing "alerts"}} selected{{end}}>{{$.T "Alert Center"}}</option>
+          <option value="events"{{if eq .Prefs.Landing "events"}} selected{{end}}>{{$.T "Event Logs"}}</option>
+          <option value="cases"{{if eq .Prefs.Landing "cases"}} selected{{end}}>{{$.T "Alert Cases"}}</option>
+        </select>
+      </label>
+      <label class="field"><span class="field-label">{{$.T "Table rows"}}</span>
+        <select class="input select" name="table_rows">
+          <option value="10"{{if eq .Prefs.TableRows 10}} selected{{end}}>{{$.T "10 rows"}}</option>
+          <option value="25"{{if eq .Prefs.TableRows 25}} selected{{end}}>{{$.T "25 rows"}}</option>
+          <option value="50"{{if eq .Prefs.TableRows 50}} selected{{end}}>{{$.T "50 rows"}}</option>
+          <option value="100"{{if eq .Prefs.TableRows 100}} selected{{end}}>{{$.T "100 rows"}}</option>
+          <option value="200"{{if eq .Prefs.TableRows 200}} selected{{end}}>{{$.T "200 rows"}}</option>
+        </select>
+        <span class="field-hint">{{$.T "Caps machines, jobs, alerts, cases and event lists."}}</span>
+      </label>
+    </div>
+    <fieldset class="grant-card">
+      <legend>{{$.T "Machine table columns"}}</legend>
+      <input type="hidden" name="columns_present" value="1">
+      <div class="field-row">
+        {{range .MachineColumns}}
+        <label class="check-field"><input type="checkbox" name="machine_columns" value="{{.Key}}"{{if .Show}} checked{{end}}><span>{{.Label}}</span></label>
+        {{end}}
+      </div>
+      <span class="field-hint">{{$.T "Identity and Actions columns always stay visible. Machine name links remain available so hidden columns never lock you out."}}</span>
+    </fieldset>
+    <fieldset class="grant-card">
+      <legend>{{$.T "Jobs table columns"}}</legend>
+      <div class="field-row">
+        {{range .JobColumns}}
+        <label class="check-field"><input type="checkbox" name="job_columns" value="{{.Key}}"{{if .Show}} checked{{end}}><span>{{.Label}}</span></label>
+        {{end}}
+      </div>
+      <span class="field-hint">{{$.T "Applies to the jobs table and recent-run tables on the overview and machine pages."}}</span>
+    </fieldset>
+    <fieldset class="grant-card">
+      <legend>{{$.T "Dashboard section order"}}</legend>
+      <input type="hidden" name="dash_order_present" value="1">
+      <div class="field-row">
+        {{range .DashboardOrderOpts}}
+        <label class="field"><span class="field-label">{{.Label}}</span>
+          <select class="input select" name="dash_order_{{.Key}}" aria-label="Order for {{.Label}}">
+            <option value="1"{{if eq .Selected 1}} selected{{end}}>{{$.T "1 — first"}}</option>
+            <option value="2"{{if eq .Selected 2}} selected{{end}}>2</option>
+            <option value="3"{{if eq .Selected 3}} selected{{end}}>3</option>
+            <option value="4"{{if eq .Selected 4}} selected{{end}}>4</option>
+            <option value="5"{{if eq .Selected 5}} selected{{end}}>5</option>
+            <option value="6"{{if eq .Selected 6}} selected{{end}}>{{$.T "6 — last"}}</option>
+          </select>
+        </label>
+        {{end}}
+      </div>
+      <span class="field-hint">{{$.T "Lower numbers render first on the Overview page. Tied positions keep the default order."}}</span>
+    </fieldset>
+    <div><button class="btn btn-primary" type="submit">{{.T "prefs.save"}}</button></div>
+  </form>
+</section>
+
+{{if .NewRecoveryCodes}}
+<section class="panel token-reveal" aria-labelledby="recovery-codes-title">
+  <div class="token-reveal-head">
+    <span class="stat-icon stat-icon-success">{{template "icon-shield"}}</span>
+    <div>
+      <h2 id="recovery-codes-title">{{$.T "Recovery codes"}}</h2>
+      <p>{{$.T "Store these recovery codes somewhere safe. Each code can be used once and will not be shown again."}}</p>
+    </div>
+  </div>
+  <textarea class="input mono" id="new-recovery-codes" rows="10" readonly aria-label="{{$.T "Recovery codes"}}">{{.NewRecoveryCodes}}</textarea>
+  <div class="panel-actions"><button class="btn btn-primary" type="button" data-copy-target="#new-recovery-codes">{{template "icon-copy"}}<span>{{$.T "Copy recovery codes"}}</span></button></div>
+</section>
+{{end}}
+
+{{if .HasLocalPassword}}
+<section class="panel" id="password">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "Change password"}}</h2>
+      <p class="panel-sub">{{$.T "Changing it signs out every other browser session."}}</p>
+    </div>
+  </div>
+  <form method="post" action="{{.Base}}/preferences/password" class="form-stack">
+    {{template "csrf" .}}
+    <label class="field">
+      <span class="field-label">{{$.T "Current password"}}</span>
+      <input class="input" type="password" name="current_password" autocomplete="current-password" required>
+    </label>
+    <div class="field-row">
+      <label class="field grow">
+        <span class="field-label">{{$.T "New password"}}</span>
+        <input class="input" type="password" name="new_password" autocomplete="new-password" minlength="10" required>
+      </label>
+      <label class="field grow">
+        <span class="field-label">{{$.T "Confirm new password"}}</span>
+        <input class="input" type="password" name="confirm_password" autocomplete="new-password" minlength="10" required>
+      </label>
+    </div>
+    <div><button class="btn btn-secondary" type="submit">{{template "icon-lock"}}<span>{{$.T "Change password"}}</span></button></div>
+  </form>
+</section>
+{{end}}
+
+<section class="panel" id="security">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "Security"}}</h2>
+      <p class="panel-sub">{{$.T "Add an authenticator app, passkey or FIDO2 security key. Two-factor authentication is required at sign-in after your password."}}</p>
+    </div>
+    <span class="badge badge-{{if .TwoFactorEnabled}}success{{else}}muted{{end}}"><span class="badge-dot" aria-hidden="true"></span>{{if .TwoFactorEnabled}}{{$.T "Enabled"}}{{else}}{{$.T "Off"}}{{end}}</span>
+  </div>
+  <div class="grid-two">
+    <fieldset class="grant-card">
+      <legend>{{$.T "Authenticator app (TOTP)"}}</legend>
+      {{if .TOTPEnabled}}
+      <p class="field-hint">{{$.T "Authenticator app two-factor authentication is enabled."}}</p>
+      <form method="post" action="{{.Base}}/preferences/2fa/totp/disable">
+        {{template "csrf" .}}
+        <button class="btn btn-quiet-danger" type="submit">{{$.T "Disable authenticator app"}}</button>
+      </form>
+      {{else if .TOTPPending}}
+      <p class="field-hint">{{$.T "Scan this QR code with your authenticator app, then enter the 6-digit code to confirm."}}</p>
+      <div class="totp-setup">
+        <img src="{{.Base}}/preferences/2fa/totp-qr.png" alt="{{$.T "Authenticator app QR code"}}" width="180" height="180">
+        <div class="form-stack">
+          <div><span class="field-label">{{$.T "Manual setup key"}}</span><code class="mono">{{.TOTPSecret}}</code></div>
+          <form method="post" action="{{.Base}}/preferences/2fa/totp/confirm" class="form-stack">
+            {{template "csrf" .}}
+            <label class="field"><span class="field-label">{{$.T "Authentication code"}}</span><input class="input mono" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+            <button class="btn btn-primary" type="submit">{{$.T "Confirm authenticator"}}</button>
+          </form>
+        </div>
+      </div>
+      {{else}}
+      <p class="field-hint">{{$.T "Use a standard TOTP authenticator app with 6-digit codes."}}</p>
+      <form method="post" action="{{.Base}}/preferences/2fa/totp/begin">
+        {{template "csrf" .}}
+        <button class="btn btn-secondary" type="submit">{{$.T "Set up authenticator app"}}</button>
+      </form>
+      {{end}}
+    </fieldset>
+    <fieldset class="grant-card">
+      <legend>{{$.T "Passkeys and security keys"}}</legend>
+      {{if .WebAuthnCredentials}}
+      <ul class="security-list">
+        {{range .WebAuthnCredentials}}
+        <li>
+          <div><strong>{{.Name}}</strong><span class="item-sub">{{$.T "Added"}} {{dateonly .CreatedAt}}{{if .LastUsedAt}} · {{$.T "Last used"}} {{reltime .LastUsedAt}}{{end}}</span></div>
+          <form method="post" action="{{$.Base}}/preferences/webauthn/delete">
+            {{template "csrf" $}}
+            <input type="hidden" name="credential_id" value="{{.ID}}">
+            <button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Remove"}}</button>
+          </form>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="field-hint">{{$.T "No passkeys or security keys registered."}}</p>
+      {{end}}
+      <form class="form-stack" data-webauthn-register data-begin-url="{{.Base}}/preferences/webauthn/register/begin" data-finish-url="{{.Base}}/preferences/webauthn/register/finish">
+        <label class="field"><span class="field-label">{{$.T "Name"}}</span><input class="input" type="text" name="name" maxlength="80" placeholder="{{$.T "Passkey or security key"}}" required></label>
+        <button class="btn btn-secondary" type="submit">{{template "icon-shield"}}<span>{{$.T "Add passkey or security key"}}</span></button>
+      </form>
+      <div class="alert alert-error" role="alert" data-webauthn-error hidden>{{template "icon-alert"}}<span></span></div>
+    </fieldset>
+  </div>
+</section>
+{{end}}

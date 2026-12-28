@@ -1,0 +1,148 @@
+{{define "csrf"}}<input type="hidden" name="csrf" value="{{.CSRFToken}}">{{end}}
+{{define "independence"}}{{$.T "DupliConsole is an independent project and is not affiliated with, endorsed by, or sponsored by the Duplicati project or its owners. Duplicati is a trademark of its respective owners."}}{{end}}
+{{define "layout"}}{{if .Partial}}{{template "content" .}}{{else}}<!doctype html>
+<html lang="{{default .Language "en"}}"{{if eq .Theme "light"}} data-theme="light"{{else if eq .Theme "dark"}} data-theme="dark"{{end}}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f0f0f" media="(prefers-color-scheme: dark)">
+  <title>{{.Title}} {{$.T "· DupliConsole"}}</title>
+  <link rel="icon" href="{{.Base}}/static/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="{{.Base}}/static/InterTight-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="{{.Base}}/static/theme-init.js"></script>
+  <link rel="stylesheet" href="{{.Base}}/static/app.css">
+  <script src="{{.Base}}/static/app.js" defer></script>
+</head>
+<body data-base="{{.Base}}"{{if .CSRFToken}} data-csrf="{{.CSRFToken}}" data-theme-pref-url="{{.Base}}/preferences/theme" data-columns-pref-url="{{.Base}}/preferences/columns"{{end}} data-js-copied="{{.T "js.copied"}}" data-js-copy-failed="{{.T "js.copy_failed"}}" data-js-live="{{.T "js.live"}}" data-js-offline="{{.T "js.offline"}}" data-js-theme-dark="{{.T "js.theme_dark"}}" data-js-theme-light="{{.T "js.theme_light"}}" data-js-webauthn-failed="{{.T "Passkey or security key verification failed."}}" data-js-webauthn-unsupported="{{.T "Passkeys and security keys require HTTPS and a hostname (or localhost)."}}" class="{{if .AuthPage}}auth-body {{end}}density-{{default .Density "comfortable"}}">
+  <a class="skip-link" href="#main">{{$.T "Skip to content"}}</a>
+  {{if .AuthPage}}
+  <main id="main" class="auth-shell">{{template "content" .}}</main>
+  <p class="auth-disclaimer">{{template "independence" .}}</p>
+  {{else}}
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="{{$.T "Primary navigation"}}">
+      <div class="sidebar-head">
+        <a class="brand" href="{{.Base}}/" aria-label="{{$.T "DupliConsole overview"}}">
+          <img src="{{.Base}}/static/logo.svg" alt="" width="36" height="36">
+          <span class="brand-text"><span class="brand-name">DupliConsole</span><span class="brand-sub">{{$.T "Backup operations"}}</span></span>
+        </a>
+        <button class="icon-btn sidebar-close" type="button" data-sidebar-close aria-label="{{$.T "Close navigation"}}">{{template "icon-close"}}</button>
+      </div>
+
+      <div class="fleet-chip">
+        <span class="live-dot {{if gt .ConnectedCount 0}}is-on{{end}}" aria-hidden="true"></span>
+        <div class="fleet-chip-text">
+          <strong><span data-shell="connected">{{.ConnectedCount}}</span> {{$.T "of"}} <span data-shell="active">{{.ActiveCount}}</span> {{$.T "machines online"}}</strong>
+          <span><span data-shell="running">{{.RunningCount}}</span> {{$.T "running ·"}} <span data-shell="pending">{{.PendingCount}}</span> {{$.T "pending"}}</span>
+        </div>
+      </div>
+
+      {{if gt (len .Organizations) 1}}
+      <form method="post" action="{{.Base}}/organizations/switch" class="org-switch">
+        {{template "csrf" .}}
+        <label class="field-label" for="org-switch-select">{{.T "org.label"}}</label>
+        <div class="org-switch-row">
+          <select class="input select" id="org-switch-select" name="org_id">
+            {{range .Organizations}}<option value="{{.ID}}"{{if .IsCurrent}} selected{{end}}>{{.Label}}</option>{{end}}
+          </select>
+          <button class="btn btn-secondary btn-sm" type="submit">{{.T "org.switch"}}</button>
+        </div>
+      </form>
+      {{end}}
+
+      <nav class="side-nav">
+        <span class="nav-label">{{.T "nav.manage"}}</span>
+        <a class="nav-item{{if eq .Nav "dashboard"}} is-active{{end}}" href="{{.Base}}/"{{if eq .Nav "dashboard"}} aria-current="page"{{end}}>
+          {{template "icon-dashboard"}}<span>{{.T "nav.overview"}}</span>
+        </a>
+        <a class="nav-item{{if eq .Nav "machines"}} is-active{{end}}" href="{{.Base}}/machines"{{if eq .Nav "machines"}} aria-current="page"{{end}}>
+          {{template "icon-machines"}}<span>{{.T "nav.machines"}}</span>
+          <span class="nav-badge warn" data-shell="pending-badge"{{if eq .PendingCount 0}} hidden{{end}}>{{.PendingCount}}</span>
+        </a>
+        <a class="nav-item{{if eq .Nav "jobs"}} is-active{{end}}" href="{{.Base}}/jobs"{{if eq .Nav "jobs"}} aria-current="page"{{end}}>
+          {{template "icon-jobs"}}<span>{{.T "nav.jobs"}}</span>
+          <span class="nav-badge primary" data-shell="running-badge"{{if eq .RunningCount 0}} hidden{{end}}>{{.RunningCount}}</span>
+        </a>
+        <a class="nav-item{{if eq .Nav "alerts"}} is-active{{end}}" href="{{.Base}}/alerts"{{if eq .Nav "alerts"}} aria-current="page"{{end}}>
+          {{template "icon-alert"}}<span>{{.T "nav.alerts"}}</span>
+          <span class="nav-badge warn"{{if eq .OpenAlerts 0}} hidden{{end}}>{{.OpenAlerts}}</span>
+        </a>
+        <a class="nav-item{{if eq .Nav "events"}} is-active{{end}}" href="{{.Base}}/events"{{if eq .Nav "events"}} aria-current="page"{{end}}>
+          {{template "icon-events"}}<span>{{.T "nav.events"}}</span>
+        </a>
+        <a class="nav-item{{if eq .Nav "preferences"}} is-active{{end}}" href="{{.Base}}/preferences"{{if eq .Nav "preferences"}} aria-current="page"{{end}}>
+          {{template "icon-settings"}}<span>{{.T "nav.preferences"}}</span>
+        </a>
+        {{if .IsAdmin}}
+        <span class="nav-label nav-label-spaced">{{.T "nav.console"}}</span>
+        {{if not .Confidential}}
+        <a class="nav-item{{if eq .Nav "configs"}} is-active{{end}}" href="{{.Base}}/configs"{{if eq .Nav "configs"}} aria-current="page"{{end}}>
+          {{template "icon-jobs"}}<span>{{.T "nav.configs"}}</span>
+        </a>
+        {{end}}
+        <a class="nav-item{{if eq .Nav "organizations"}} is-active{{end}}" href="{{.Base}}/organizations"{{if eq .Nav "organizations"}} aria-current="page"{{end}}>
+          {{template "icon-organizations"}}<span>{{.T "nav.organizations"}}</span>
+        </a>
+        <a class="nav-item{{if eq .Nav "users"}} is-active{{end}}" href="{{.Base}}/users"{{if eq .Nav "users"}} aria-current="page"{{end}}>
+          {{template "icon-users"}}<span>{{.T "nav.users"}}</span>
+        </a>
+        <a class="nav-item{{if eq .Nav "teams"}} is-active{{end}}" href="{{.Base}}/teams"{{if eq .Nav "teams"}} aria-current="page"{{end}}>
+          {{template "icon-teams"}}<span>{{.T "nav.teams"}}</span>
+        </a>
+        <a class="nav-item{{if eq .Nav "logs"}} is-active{{end}}" href="{{.Base}}/logs"{{if eq .Nav "logs"}} aria-current="page"{{end}}>
+          {{template "icon-events"}}<span>{{.T "nav.logs"}}</span>
+        </a>
+        <a class="nav-item{{if eq .Nav "settings"}} is-active{{end}}" href="{{.Base}}/settings"{{if eq .Nav "settings"}} aria-current="page"{{end}}>
+          {{template "icon-settings"}}<span>{{.T "nav.settings"}}</span>
+        </a>
+        {{end}}
+      </nav>
+
+      <div class="sidebar-foot">
+        <a class="nav-item" href="https://github.com/itsjuoum/dupliconsole" target="_blank" rel="noopener noreferrer">
+          {{template "icon-github"}}<span>GitHub</span><span class="nav-external">{{template "icon-external"}}</span>
+        </a>
+        <a class="nav-item" href="https://github.com/itsjuoum/dupliconsole/issues/new/choose" target="_blank" rel="noopener noreferrer">
+          {{template "icon-bug"}}<span>{{.T "Report an issue"}}</span><span class="nav-external">{{template "icon-external"}}</span>
+        </a>
+        {{if .Username}}<div class="account-chip"><strong>{{.Username}}</strong><span>{{if .IsAdmin}}{{.T "account.admin"}}{{else}}{{.T "account.user"}}{{end}}</span></div>{{end}}
+        <form method="post" action="{{.Base}}/logout">
+          {{template "csrf" .}}
+          <button class="btn btn-quiet btn-block sidebar-signout" type="submit">{{template "icon-signout"}}<span>{{.T "account.signout"}}</span></button>
+        </form>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" data-sidebar-close hidden></div>
+
+    <div class="main-col">
+      <header class="topbar">
+        <button class="icon-btn menu-toggle" type="button" data-sidebar-toggle aria-label="{{$.T "Open navigation"}}" aria-controls="sidebar">{{template "icon-menu"}}</button>
+        <div class="topbar-title">
+          <h1>{{.Title}}</h1>
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="{{$.T "Switch color theme"}}" title="{{$.T "Switch color theme"}}">
+            <span class="theme-icon theme-icon-moon">{{template "icon-moon"}}</span>
+            <span class="theme-icon theme-icon-sun">{{template "icon-sun"}}</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="main" class="content" tabindex="-1">
+        {{if .Notice}}<div class="alert alert-success" role="status">{{template "icon-check"}}<span>{{.T .Notice}}</span></div>{{end}}
+        {{if .Error}}<div class="alert alert-error" role="alert">{{template "icon-alert"}}<span>{{.T .Error}}</span></div>{{end}}
+        {{template "content" .}}
+        <footer class="app-footer">
+          <p>{{template "independence" .}}</p>
+          <p class="app-footer-credit">DupliConsole v{{.AppVersion}}{{if .AppVersionUpdate}} <span class="badge badge-info" title="Latest image version {{.LatestAppVersion}}">v{{.LatestAppVersion}} {{$.T "available"}}</span>{{end}} {{.T "by"}} <a href="https://juoum.pt/?utm_source=dupliconsole" target="_blank" rel="noopener noreferrer">juoum</a></p>
+        </footer>
+      </main>
+    </div>
+  </div>
+  {{end}}
+</body>
+</html>
+{{end}}{{end}}

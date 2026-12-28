@@ -1,0 +1,33 @@
+{{define "content"}}
+<section class="auth-card" aria-labelledby="invite-title">
+  <a class="auth-brand" href="{{.Base}}/">
+    <img src="{{.Base}}/static/logo.svg" alt="" width="44" height="44">
+    <span class="auth-brand-text"><span class="brand-name">DupliConsole</span><span class="brand-sub">{{$.T "Backup operations"}}</span></span>
+  </a>
+  <div class="auth-heading">
+    <span class="eyebrow">{{$.T "Account invitation"}}</span>
+    <h1 id="invite-title">{{$.T "Accept invitation"}}</h1>
+    <p>{{if .Invite.Email}}{{$.T "Invitation for"}} {{.Invite.Email}}. {{end}}{{$.T "Choose a username and password to activate your"}} {{if eq .Invite.Role "admin"}}{{$.T "administrator"}}{{else}}{{$.T "read-only"}}{{end}} {{$.T "account."}}</p>
+  </div>
+  {{if .Error}}<div class="alert alert-error" role="alert">{{template "icon-alert"}}<span>{{.T .Error}}</span></div>{{end}}
+  {{if .Invite.ID}}
+  <form method="post" action="{{.Base}}/invite/{{.Token}}" class="form-stack">
+    <label class="field">
+      <span class="field-label">{{$.T "Username"}}</span>
+      <input class="input" type="text" name="username" value="{{default .Username .Invite.Username}}" maxlength="64" autocomplete="username" autocapitalize="none" required>
+    </label>
+    <label class="field">
+      <span class="field-label">{{$.T "Password"}}</span>
+      <input class="input" type="password" name="password" minlength="10" maxlength="256" autocomplete="new-password" required>
+      <span class="field-hint">{{$.T "At least 10 characters."}}</span>
+    </label>
+    <label class="field">
+      <span class="field-label">{{$.T "Confirm password"}}</span>
+      <input class="input" type="password" name="confirm_password" minlength="10" maxlength="256" autocomplete="new-password" required>
+    </label>
+    <button class="btn btn-primary btn-block btn-lg" type="submit">{{$.T "Create account"}}</button>
+  </form>
+  <p class="auth-foot">{{template "icon-lock"}}<span>{{$.T "This invitation link works once and expires"}} {{reltime .Invite.ExpiresAt}}.</span></p>
+  {{end}}
+</section>
+{{end}}

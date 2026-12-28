@@ -1,0 +1,351 @@
+{{define "content"}}
+<div class="page-heading">
+  <div>
+    <h2>{{$.T "Users"}}</h2>
+    <p class="page-sub">{{$.T "Administrators manage every machine, user and setting. Regular users are read-only and see all machines unless direct or team grants limit their access."}}</p>
+  </div>
+  <div class="panel-actions"><a class="panel-link" href="{{.Base}}/teams">{{$.T "Teams"}} <span aria-hidden="true">→</span></a></div>
+</div>
+
+{{if .NewInviteURL}}
+<section class="panel token-reveal" aria-labelledby="invite-link-title">
+  <div class="token-reveal-head">
+    <span class="stat-icon stat-icon-success">{{template "icon-check"}}</span>
+    <div>
+      <h2 id="invite-link-title">{{$.T "Invitation link ready:"}} {{.NewInviteLabel}}</h2>
+      <p>{{$.T "This one-time link is shown only once. Send it to the invited person; it expires"}} {{reltime (index .Invitations 0).ExpiresAt}}.</p>
+    </div>
+  </div>
+  <div class="copy-field copy-field-strong">
+    <input class="input mono" id="new-invite-url" type="text" readonly value="{{.NewInviteURL}}" aria-label="{{$.T "Invitation link"}}">
+    <button class="btn btn-primary" type="button" data-copy-target="#new-invite-url">{{template "icon-copy"}}<span>{{$.T "Copy link"}}</span></button>
+  </div>
+</section>
+{{end}}
+
+<section class="panel action-deck">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "Add people"}}</h2>
+      <p class="panel-sub">{{$.T "Create a local account or send a one-time invitation link. Access restrictions are optional and can be changed later."}}</p>
+    </div>
+  </div>
+  <div class="action-list">
+    <details class="action-drawer" id="add-user">
+      <summary class="action-drawer-summary">
+        <span class="stat-icon stat-icon-info">{{template "icon-plus"}}</span>
+        <span class="action-drawer-text"><strong>{{$.T "Add user"}}</strong><span>{{$.T "Local username and password."}}</span></span>
+        <span class="action-drawer-caret">{{template "icon-chevron-right"}}</span>
+      </summary>
+      <form method="post" action="{{.Base}}/users" class="form-stack action-drawer-body">
+        {{template "csrf" .}}
+        <div class="field-row">
+          <label class="field grow"><span class="field-label">{{$.T "Username"}}</span><input class="input" type="text" name="username" maxlength="64" autocomplete="off" required></label>
+          <label class="field grow"><span class="field-label">{{$.T "Email (optional, SSO linking)"}}</span><input class="input" type="email" name="email" maxlength="254" placeholder="{{$.T "person@example.com"}}"></label>
+          <label class="field grow"><span class="field-label">{{$.T "Password"}}</span><input class="input" type="password" name="password" minlength="10" maxlength="256" autocomplete="new-password" required></label>
+          <label class="field"><span class="field-label">{{$.T "Role"}}</span>
+            <select class="input select" name="role">
+              <option value="user">{{$.T "Read-only user"}}</option>
+              <option value="admin">{{$.T "Administrator"}}</option>
+            </select>
+          </label>
+        </div>
+        {{if or .Groups .Machines .BackupOptions}}
+        <details class="sub-drawer">
+          <summary><strong>{{$.T "Access restrictions"}}</strong><span class="muted">{{$.T "Optional — defaults to all machines"}}</span></summary>
+          <div class="picker-grid picker-grid-3">
+            <div class="field">
+              <span class="field-label">{{$.T "Group access"}}</span>
+              {{if .Groups}}
+              <details class="picker" data-picker data-multiple data-placeholder="{{$.T "Select groups"}}">
+                <summary class="picker-trigger"><span class="picker-value" data-picker-label>{{$.T "Select groups"}}</span></summary>
+                <div class="picker-panel">
+                  <label class="picker-search">{{template "icon-search"}}<input type="search" data-picker-search placeholder="{{$.T "Search groups"}}" aria-label="{{$.T "Search groups"}}" autocomplete="off"></label>
+                  <div class="picker-options">
+                    {{range .Groups}}<label class="picker-option"><input type="checkbox" name="groups" value="{{.}}"><span data-picker-text>{{.}}</span></label>{{end}}
+                    <p class="picker-empty" data-picker-empty hidden>{{$.T "No matching groups"}}</p>
+                  </div>
+                  <div class="picker-foot"><button class="btn btn-quiet btn-sm" type="button" data-picker-clear>{{$.T "Clear"}}</button><button class="btn btn-secondary btn-sm" type="button" data-picker-done>{{$.T "Done"}}</button></div>
+                </div>
+              </details>
+              {{else}}<div class="picker-empty-note">{{$.T "No machine groups are set."}}</div>{{end}}
+            </div>
+            <div class="field">
+              <span class="field-label">{{$.T "Machine access"}}</span>
+              {{if .Machines}}
+              <details class="picker" data-picker data-multiple data-placeholder="{{$.T "Select machines"}}">
+                <summary class="picker-trigger"><span class="picker-value" data-picker-label>{{$.T "Select machines"}}</span></summary>
+                <div class="picker-panel">
+                  <label class="picker-search">{{template "icon-search"}}<input type="search" data-picker-search placeholder="{{$.T "Search machines"}}" aria-label="{{$.T "Search machines"}}" autocomplete="off"></label>
+                  <div class="picker-options">
+                    {{range .Machines}}<label class="picker-option"><input type="checkbox" name="machines" value="{{.ID}}"><span data-picker-text>{{.DisplayName}}{{if .GroupName}} <span class="muted">· {{.GroupName}}</span>{{end}}</span></label>{{end}}
+                    <p class="picker-empty" data-picker-empty hidden>{{$.T "No matching machines"}}</p>
+                  </div>
+                  <div class="picker-foot"><button class="btn btn-quiet btn-sm" type="button" data-picker-clear>{{$.T "Clear"}}</button><button class="btn btn-secondary btn-sm" type="button" data-picker-done>{{$.T "Done"}}</button></div>
+                </div>
+              </details>
+              {{else}}<div class="picker-empty-note">{{$.T "No machines registered."}}</div>{{end}}
+            </div>
+            <div class="field">
+              <span class="field-label">{{$.T "Backup access"}}</span>
+              {{if .BackupOptions}}
+              <details class="picker" data-picker data-multiple data-placeholder="{{$.T "Select backups"}}">
+                <summary class="picker-trigger"><span class="picker-value" data-picker-label>{{$.T "Select backups"}}</span></summary>
+                <div class="picker-panel">
+                  <label class="picker-search">{{template "icon-search"}}<input type="search" data-picker-search placeholder="{{$.T "Search backups"}}" aria-label="{{$.T "Search backups"}}" autocomplete="off"></label>
+                  <div class="picker-options">
+                    {{range .BackupOptions}}<label class="picker-option"><input type="checkbox" name="backups" value="{{.Key}}"><span data-picker-text>{{.Label}}</span></label>{{end}}
+                    <p class="picker-empty" data-picker-empty hidden>{{$.T "No matching backups"}}</p>
+                  </div>
+                  <div class="picker-foot"><button class="btn btn-quiet btn-sm" type="button" data-picker-clear>{{$.T "Clear"}}</button><button class="btn btn-secondary btn-sm" type="button" data-picker-done>{{$.T "Done"}}</button></div>
+                </div>
+              </details>
+              {{else}}<div class="picker-empty-note">{{$.T "No backup jobs reported yet."}}</div>{{end}}
+            </div>
+          </div>
+          <p class="field-hint">{{$.T "Leave all access fields empty for all machines. Backup-only grants expose that job's runs, alerts, cases, charts and restore tests without granting the machine's other backups. Administrators always see everything."}}</p>
+        </details>
+        {{end}}
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{{$.T "Create user"}}</button></div>
+      </form>
+    </details>
+
+    <details class="action-drawer" id="invite-user">
+      <summary class="action-drawer-summary">
+        <span class="stat-icon stat-icon-primary">{{template "icon-copy"}}</span>
+        <span class="action-drawer-text"><strong>{{$.T "Invite user"}}</strong><span>{{$.T "One-time link, optionally emailed when SMTP is configured."}}</span></span>
+        <span class="action-drawer-caret">{{template "icon-chevron-right"}}</span>
+      </summary>
+      <form method="post" action="{{.Base}}/invitations" class="form-stack action-drawer-body">
+        {{template "csrf" .}}
+        <div class="field-row">
+          <label class="field grow"><span class="field-label">{{$.T "Email (optional)"}}</span><input class="input" type="email" name="email" maxlength="254" placeholder="{{$.T "person@example.com"}}"></label>
+          <label class="field grow"><span class="field-label">{{$.T "Username (optional)"}}</span><input class="input" type="text" name="username" maxlength="64" placeholder="{{$.T "Leave blank to let them choose"}}"></label>
+          <label class="field"><span class="field-label">{{$.T "Role"}}</span>
+            <select class="input select" name="role">
+              <option value="user">{{$.T "Read-only user"}}</option>
+              <option value="admin">{{$.T "Administrator"}}</option>
+            </select>
+          </label>
+          <label class="field"><span class="field-label">{{$.T "Expires"}}</span>
+            <select class="input select" name="expiry_hours">
+              <option value="24">{{$.T "24 hours"}}</option>
+              <option value="72" selected>{{$.T "3 days"}}</option>
+              <option value="168">{{$.T "7 days"}}</option>
+              <option value="720">{{$.T "30 days"}}</option>
+            </select>
+          </label>
+        </div>
+        {{if or .Groups .Machines .BackupOptions .Teams}}
+        <details class="sub-drawer">
+          <summary><strong>{{$.T "Access restrictions"}}</strong><span class="muted">{{$.T "Optional — defaults to all machines"}}</span></summary>
+          <div class="picker-grid picker-grid-2">
+            <div class="field">
+              <span class="field-label">{{$.T "Group access"}}</span>
+              {{if .Groups}}
+              <details class="picker" data-picker data-multiple data-placeholder="{{$.T "Select groups"}}">
+                <summary class="picker-trigger"><span class="picker-value" data-picker-label>{{$.T "Select groups"}}</span></summary>
+                <div class="picker-panel">
+                  <label class="picker-search">{{template "icon-search"}}<input type="search" data-picker-search placeholder="{{$.T "Search groups"}}" aria-label="{{$.T "Search groups"}}" autocomplete="off"></label>
+                  <div class="picker-options">
+                    {{range .Groups}}<label class="picker-option"><input type="checkbox" name="groups" value="{{.}}"><span data-picker-text>{{.}}</span></label>{{end}}
+                    <p class="picker-empty" data-picker-empty hidden>{{$.T "No matching groups"}}</p>
+                  </div>
+                  <div class="picker-foot"><button class="btn btn-quiet btn-sm" type="button" data-picker-clear>{{$.T "Clear"}}</button><button class="btn btn-secondary btn-sm" type="button" data-picker-done>{{$.T "Done"}}</button></div>
+                </div>
+              </details>
+              {{else}}<div class="picker-empty-note">{{$.T "No machine groups are set."}}</div>{{end}}
+            </div>
+            <div class="field">
+              <span class="field-label">{{$.T "Machine access"}}</span>
+              {{if .Machines}}
+              <details class="picker" data-picker data-multiple data-placeholder="{{$.T "Select machines"}}">
+                <summary class="picker-trigger"><span class="picker-value" data-picker-label>{{$.T "Select machines"}}</span></summary>
+                <div class="picker-panel">
+                  <label class="picker-search">{{template "icon-search"}}<input type="search" data-picker-search placeholder="{{$.T "Search machines"}}" aria-label="{{$.T "Search machines"}}" autocomplete="off"></label>
+                  <div class="picker-options">
+                    {{range .Machines}}<label class="picker-option"><input type="checkbox" name="machines" value="{{.ID}}"><span data-picker-text>{{.DisplayName}}{{if .GroupName}} <span class="muted">· {{.GroupName}}</span>{{end}}</span></label>{{end}}
+                    <p class="picker-empty" data-picker-empty hidden>{{$.T "No matching machines"}}</p>
+                  </div>
+                  <div class="picker-foot"><button class="btn btn-quiet btn-sm" type="button" data-picker-clear>{{$.T "Clear"}}</button><button class="btn btn-secondary btn-sm" type="button" data-picker-done>{{$.T "Done"}}</button></div>
+                </div>
+              </details>
+              {{else}}<div class="picker-empty-note">{{$.T "No machines registered."}}</div>{{end}}
+            </div>
+            <div class="field">
+              <span class="field-label">{{$.T "Backup access"}}</span>
+              {{if .BackupOptions}}
+              <details class="picker" data-picker data-multiple data-placeholder="{{$.T "Select backups"}}">
+                <summary class="picker-trigger"><span class="picker-value" data-picker-label>{{$.T "Select backups"}}</span></summary>
+                <div class="picker-panel">
+                  <label class="picker-search">{{template "icon-search"}}<input type="search" data-picker-search placeholder="{{$.T "Search backups"}}" aria-label="{{$.T "Search backups"}}" autocomplete="off"></label>
+                  <div class="picker-options">
+                    {{range .BackupOptions}}<label class="picker-option"><input type="checkbox" name="backups" value="{{.Key}}"><span data-picker-text>{{.Label}}</span></label>{{end}}
+                    <p class="picker-empty" data-picker-empty hidden>{{$.T "No matching backups"}}</p>
+                  </div>
+                  <div class="picker-foot"><button class="btn btn-quiet btn-sm" type="button" data-picker-clear>{{$.T "Clear"}}</button><button class="btn btn-secondary btn-sm" type="button" data-picker-done>{{$.T "Done"}}</button></div>
+                </div>
+              </details>
+              {{else}}<div class="picker-empty-note">{{$.T "No backup jobs reported yet."}}</div>{{end}}
+            </div>
+            {{if .Teams}}
+            <div class="field">
+              <span class="field-label">{{$.T "Teams"}}</span>
+              <details class="picker" data-picker data-multiple data-placeholder="{{$.T "Select teams"}}">
+                <summary class="picker-trigger"><span class="picker-value" data-picker-label>{{$.T "Select teams"}}</span></summary>
+                <div class="picker-panel">
+                  <label class="picker-search">{{template "icon-search"}}<input type="search" data-picker-search placeholder="{{$.T "Search teams"}}" aria-label="{{$.T "Search teams"}}" autocomplete="off"></label>
+                  <div class="picker-options">
+                    {{range .Teams}}<label class="picker-option"><input type="checkbox" name="teams" value="{{.ID}}"><span data-picker-text>{{.Name}}</span></label>{{end}}
+                    <p class="picker-empty" data-picker-empty hidden>{{$.T "No matching teams"}}</p>
+                  </div>
+                  <div class="picker-foot"><button class="btn btn-quiet btn-sm" type="button" data-picker-clear>{{$.T "Clear"}}</button><button class="btn btn-secondary btn-sm" type="button" data-picker-done>{{$.T "Done"}}</button></div>
+                </div>
+              </details>
+            </div>
+            {{end}}
+          </div>
+          <p class="field-hint">{{$.T "No groups, machines, backups or teams selected means the invited read-only user can see all machines. Administrators always see everything."}}</p>
+        </details>
+        {{end}}
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{{$.T "Create invitation"}}</button></div>
+      </form>
+    </details>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "Users"}}</h2>
+      <p class="panel-sub">{{len .Users}} {{if eq (len .Users) 1}}{{$.T "account"}}{{else}}{{$.T "accounts"}}{{end}}{{$.T ". Open a row to edit role, password, status or direct access."}}</p>
+    </div>
+  </div>
+  <div class="manage-list">
+    {{range $user := .Users}}
+    <details class="manage-row">
+      <summary class="manage-row-summary">
+        <span class="avatar avatar-sm">{{initial $user.Username}}</span>
+        <span class="manage-main">
+          <strong>{{$user.Username}}{{if $user.IsSelf}} <span class="badge badge-muted">{{$.T "You"}}</span>{{end}}</strong>
+          <span class="item-sub">{{if $user.Email}}{{$user.Email}}{{else}}{{$.T "No email linked"}}{{end}} {{$.T "· Created"}} {{dateonly $user.CreatedAt}}{{if $user.LastLoginAt}} {{$.T "· Last sign-in"}} {{reltime $user.LastLoginAt}}{{end}}</span>
+        </span>
+        <span class="manage-badges">
+          <span class="badge {{if $user.IsAdminRole}}badge-info{{else}}badge-muted{{end}}">{{if $user.IsAdminRole}}{{$.T "Administrator"}}{{else}}{{$.T "Read-only user"}}{{end}}</span>
+          <span class="badge badge-{{$user.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{$user.Status}}</span>
+        </span>
+        <span class="manage-summary-text">{{$user.GrantSummary}}{{if $user.Teams}}<span class="item-sub">{{$.T "Teams:"}} {{join $user.Teams ", "}}</span>{{end}}</span>
+        <span class="manage-caret">{{template "icon-chevron-right"}}</span>
+      </summary>
+      <div class="manage-row-body">
+        <form method="post" action="{{$.Base}}/users/{{$user.ID}}/update" class="form-stack">
+          {{template "csrf" $}}
+          <div class="field-row">
+            <label class="field"><span class="field-label">{{$.T "Role"}}</span>
+              <select class="input select" name="role">
+                <option value="user"{{if not $user.IsAdminRole}} selected{{end}}>{{$.T "Read-only user"}}</option>
+                <option value="admin"{{if $user.IsAdminRole}} selected{{end}}>{{$.T "Administrator"}}</option>
+              </select>
+            </label>
+            <label class="field grow"><span class="field-label">{{$.T "Email (SSO linking)"}}</span><input class="input" type="email" name="email" maxlength="254" value="{{$user.Email}}" placeholder="{{$.T "person@example.com"}}"></label>
+            <label class="field grow"><span class="field-label">{{$.T "Reset password"}}</span><input class="input" type="password" name="password" minlength="10" maxlength="256" autocomplete="new-password" placeholder="{{$.T "Leave blank to keep the current password"}}"></label>
+            <label class="check-field user-enabled"><input type="checkbox" name="enabled" value="1"{{if $user.Active}} checked{{end}}><span>{{$.T "Account enabled"}}</span></label>
+          </div>
+          {{if or $.Groups $.Machines $.BackupOptions}}
+          <div class="grant-section">
+            <div class="grant-section-head"><strong>{{$.T "Direct access"}}</strong><span>{{$.T "Team grants add to these. Leave all empty for all machines."}}</span></div>
+            <div class="picker-grid picker-grid-3">
+              <div class="field">
+                <span class="field-label">{{$.T "Direct group access"}}</span>
+                {{if $.Groups}}
+                <details class="picker" data-picker data-multiple data-placeholder="{{$.T "Select groups"}}">
+                  <summary class="picker-trigger"><span class="picker-value" data-picker-label>{{$.T "Select groups"}}</span></summary>
+                  <div class="picker-panel">
+                    <label class="picker-search">{{template "icon-search"}}<input type="search" data-picker-search placeholder="{{$.T "Search groups"}}" aria-label="{{$.T "Search direct groups"}}" autocomplete="off"></label>
+                    <div class="picker-options">
+                      {{range $.Groups}}<label class="picker-option"><input type="checkbox" name="groups" value="{{.}}"{{if index $user.GrantedGroups .}} checked{{end}}><span data-picker-text>{{.}}</span></label>{{end}}
+                      <p class="picker-empty" data-picker-empty hidden>{{$.T "No matching groups"}}</p>
+                    </div>
+                    <div class="picker-foot"><button class="btn btn-quiet btn-sm" type="button" data-picker-clear>{{$.T "Clear"}}</button><button class="btn btn-secondary btn-sm" type="button" data-picker-done>{{$.T "Done"}}</button></div>
+                  </div>
+                </details>
+                {{else}}<div class="picker-empty-note">{{$.T "No machine groups are set."}}</div>{{end}}
+              </div>
+              <div class="field">
+                <span class="field-label">{{$.T "Direct machine access"}}</span>
+                {{if $.Machines}}
+                <details class="picker" data-picker data-multiple data-placeholder="{{$.T "Select machines"}}">
+                  <summary class="picker-trigger"><span class="picker-value" data-picker-label>{{$.T "Select machines"}}</span></summary>
+                  <div class="picker-panel">
+                    <label class="picker-search">{{template "icon-search"}}<input type="search" data-picker-search placeholder="{{$.T "Search machines"}}" aria-label="{{$.T "Search direct machines"}}" autocomplete="off"></label>
+                    <div class="picker-options">
+                      {{range $.Machines}}<label class="picker-option"><input type="checkbox" name="machines" value="{{.ID}}"{{if index $user.GrantedMachines .ID}} checked{{end}}><span data-picker-text>{{.DisplayName}}{{if .GroupName}} <span class="muted">· {{.GroupName}}</span>{{end}}</span></label>{{end}}
+                      <p class="picker-empty" data-picker-empty hidden>{{$.T "No matching machines"}}</p>
+                    </div>
+                    <div class="picker-foot"><button class="btn btn-quiet btn-sm" type="button" data-picker-clear>{{$.T "Clear"}}</button><button class="btn btn-secondary btn-sm" type="button" data-picker-done>{{$.T "Done"}}</button></div>
+                  </div>
+                </details>
+                {{else}}<div class="picker-empty-note">{{$.T "No machines registered."}}</div>{{end}}
+              </div>
+              <div class="field">
+                <span class="field-label">{{$.T "Direct backup access"}}</span>
+                {{if $.BackupOptions}}
+                <details class="picker" data-picker data-multiple data-placeholder="{{$.T "Select backups"}}">
+                  <summary class="picker-trigger"><span class="picker-value" data-picker-label>{{$.T "Select backups"}}</span></summary>
+                  <div class="picker-panel">
+                    <label class="picker-search">{{template "icon-search"}}<input type="search" data-picker-search placeholder="{{$.T "Search backups"}}" aria-label="{{$.T "Search direct backups"}}" autocomplete="off"></label>
+                    <div class="picker-options">
+                      {{range $.BackupOptions}}<label class="picker-option"><input type="checkbox" name="backups" value="{{.Key}}"{{if index $user.GrantedBackups .Key}} checked{{end}}><span data-picker-text>{{.Label}}</span></label>{{end}}
+                      <p class="picker-empty" data-picker-empty hidden>{{$.T "No matching backups"}}</p>
+                    </div>
+                    <div class="picker-foot"><button class="btn btn-quiet btn-sm" type="button" data-picker-clear>{{$.T "Clear"}}</button><button class="btn btn-secondary btn-sm" type="button" data-picker-done>{{$.T "Done"}}</button></div>
+                  </div>
+                </details>
+                {{else}}<div class="picker-empty-note">{{$.T "No backup jobs reported yet."}}</div>{{end}}
+              </div>
+            </div>
+          </div>
+          {{end}}
+          <div class="form-actions"><button class="btn btn-secondary" type="submit">{{$.T "Save"}} {{$user.Username}}</button></div>
+        </form>
+        {{if not $user.IsSelf}}
+        <form method="post" action="{{$.Base}}/users/{{$user.ID}}/delete" class="user-delete" data-confirm="Delete user {{$user.Username}}? Their sessions and access grants are removed.">
+          {{template "csrf" $}}
+          <button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Delete user"}}</button>
+        </form>
+        {{end}}
+      </div>
+    </details>
+    {{end}}
+  </div>
+</section>
+
+{{if .Invitations}}
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "Invitations"}}</h2>
+      <p class="panel-sub">{{$.T "One-time invitation links, their access, expiry and status."}}</p>
+    </div>
+  </div>
+  <div class="invite-list">
+    {{range .Invitations}}
+    <div class="invite-row">
+      <div class="invite-main">
+        <strong>{{default .Email (default .Username "Invitation")}}</strong>
+        <span class="item-sub">{{if .Username}}{{.Username}} · {{end}}{{$.T "Created"}} {{reltime .CreatedAt}}</span>
+      </div>
+      <div class="invite-meta">
+        <span class="badge {{if eq .Role "admin"}}badge-info{{else}}badge-muted{{end}}">{{if eq .Role "admin"}}{{$.T "Administrator"}}{{else}}{{$.T "Read-only user"}}{{end}}</span>
+        <span class="badge badge-{{.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{.Status}}</span>
+        <span class="item-sub">{{default .GrantSummary "All machines"}} {{$.T "· Expires"}} {{datetime .ExpiresAt}}{{if .AcceptedAt}} {{$.T "· Accepted"}} {{reltime .AcceptedAt}}{{end}}</span>
+      </div>
+      <div class="invite-action">
+        {{if eq .Status "Pending"}}<form method="post" action="{{$.Base}}/invitations/{{.ID}}/revoke" data-confirm="{{$.T "Revoke this invitation? Its link will stop working."}}">{{template "csrf" $}}<button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Revoke"}}</button></form>{{end}}
+      </div>
+    </div>
+    {{end}}
+  </div>
+</section>
+{{end}}
+{{end}}

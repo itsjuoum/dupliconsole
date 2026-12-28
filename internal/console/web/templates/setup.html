@@ -1,0 +1,31 @@
+{{define "content"}}
+<section class="auth-card" aria-labelledby="auth-title">
+  <a class="auth-brand" href="{{.Base}}/">
+    <img src="{{.Base}}/static/logo.svg" alt="" width="44" height="44">
+    <span class="auth-brand-text"><span class="brand-name">DupliConsole</span><span class="brand-sub">{{$.T "Backup operations"}}</span></span>
+  </a>
+  <div class="auth-heading">
+    <span class="eyebrow">{{$.T "First-run setup"}}</span>
+    <h1 id="auth-title">{{$.T "Create the administrator"}}</h1>
+    <p>{{$.T "DupliConsole has no default password. Use the one-time setup token printed once in the server or container log."}}</p>
+  </div>
+  {{if .Error}}<div class="alert alert-error" role="alert">{{template "icon-alert"}}<span>{{.T .Error}}</span></div>{{end}}
+  <form method="post" action="{{.Base}}/setup" class="form-stack">
+    <label class="field">
+      <span class="field-label">{{$.T "Setup token"}}</span>
+      <input class="input mono" type="text" name="token" value="{{.Token}}" autocomplete="off" spellcheck="false" required>
+    </label>
+    <label class="field">
+      <span class="field-label">{{$.T "New password"}}</span>
+      <input class="input" type="password" name="password" autocomplete="new-password" minlength="10" required>
+      <span class="field-hint">{{$.T "At least 10 characters."}}</span>
+    </label>
+    <label class="field">
+      <span class="field-label">{{$.T "Confirm password"}}</span>
+      <input class="input" type="password" name="confirm" autocomplete="new-password" minlength="10" required>
+    </label>
+    <button class="btn btn-primary btn-block btn-lg" type="submit">{{$.T "Create administrator"}}</button>
+  </form>
+  <p class="auth-foot">{{template "icon-shield"}}<span>{{$.T "The setup token is replaced on every restart until an administrator exists."}}</span></p>
+</section>
+{{end}}

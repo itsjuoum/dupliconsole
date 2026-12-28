@@ -1,0 +1,206 @@
+{{define "content"}}
+<nav class="page-tabs" aria-label="{{$.T "Alert Center"}}">
+  <a class="is-active" href="{{.Base}}/alerts" aria-current="page">{{$.T "Alerts"}}</a>
+  <a href="{{.Base}}/cases">{{$.T "Cases"}}</a>
+  {{if .IsAdmin}}<a href="{{.Base}}/monitoring">{{$.T "Monitoring"}}</a>{{end}}
+</nav>
+<div id="live-region" data-live-url="{{.LiveURL}}">
+  <section class="stats-grid" aria-label="{{$.T "Alert summary"}}">
+    <article class="stat-card">
+      <div class="stat-top"><span class="stat-icon stat-icon-warning">{{template "icon-alert"}}</span><span class="stat-kicker">{{$.T "Open"}}</span></div>
+      <p class="stat-value">{{.OpenCount}}</p>
+      <p class="stat-label">{{$.T "Alerts needing attention"}}</p>
+      <p class="stat-note">{{$.T "Acknowledgement records ownership without resolving the condition."}}</p>
+    </article>
+    <article class="stat-card">
+      <div class="stat-top"><span class="stat-icon stat-icon-info">{{template "icon-check"}}</span><span class="stat-kicker">{{$.T "Acknowledged"}}</span></div>
+      <p class="stat-value">{{.Acknowledged}}</p>
+      <p class="stat-label">{{$.T "Seen, still active"}}</p>
+      <p class="stat-note">{{$.T "Auto-resolved when a clean run, reconnect or confirmation clears it."}}</p>
+    </article>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "alerts.heading"}}</h2>
+        <p class="panel-sub">{{$.T "Backup failures and warnings, overdue jobs, offline machines and paused or rejected reporting."}}</p>
+      </div>
+      <nav class="range-switch" aria-label="{{$.T "Alert status filter"}}">
+        <a class="{{if not .ShowResolved}}is-active{{end}}" href="{{.Base}}/alerts">{{.T "alerts.active"}}</a>
+        <a class="{{if .ShowResolved}}is-active{{end}}" href="{{.Base}}/alerts?resolved=1">{{.T "alerts.history"}}</a>
+      </nav>
+    </div>
+    {{if .Alerts}}
+    <div class="alert-list">
+      {{range .Alerts}}
+      <article class="alert-row alert-row-{{.SeverityClass}}">
+        <span class="alert-marker" aria-hidden="true"></span>
+        <div class="alert-main">
+          <div class="alert-title-line">
+            <h3>{{.Title}}</h3>
+            <span class="badge badge-{{.SeverityClass}}"><span class="badge-dot" aria-hidden="true"></span>{{.KindLabel}} · {{categoryTitle .Severity}}</span>
+            <span class="badge badge-{{.StatusClass}}">{{categoryTitle .Status}}</span>
+          </div>
+          <p>{{.Detail}}</p>
+          <div class="event-meta">
+            {{if .MachineName}}<a class="link-subtle" href="{{$.Base}}/machines/{{.MachineID}}">{{.MachineName}}</a>{{end}}
+            {{if .BackupName}}<span class="chip">{{.BackupName}}</span>{{end}}
+            {{if .RunID}}<a class="link-subtle" href="{{$.Base}}/jobs/{{.RunID}}">{{$.T "Open run"}}</a>{{end}}
+            <span>{{$.T "First seen"}} {{reltime .CreatedAt}}</span>
+            <span>{{$.T "Updated"}} {{reltime .UpdatedAt}}</span>
+            {{if .AcknowledgedAt}}<span>{{$.T "Acknowledged"}} {{reltime .AcknowledgedAt}}</span>{{end}}
+            {{if .NotifiedAt}}<span>{{$.T "Last notified"}} {{reltime .NotifiedAt}}</span>{{else if .ResolvedAt}}{{else}}<span>{{$.T "Not notified yet"}}</span>{{end}}
+            {{if .ResolvedAt}}<span>{{$.T "Resolved"}} {{reltime .ResolvedAt}}</span>{{end}}
+          </div>
+        </div>
+        {{if $.IsAdmin}}
+        <div class="alert-actions">
+          {{if eq .Status "open"}}
+          <form method="post" action="{{$.Base}}/alerts/{{.ID}}/ack">{{template "csrf" $}}<input type="hidden" name="resolved" value="{{if $.ShowResolved}}1{{else}}0{{end}}"><button class="btn btn-secondary btn-sm" type="submit">{{$.T "alerts.acknowledge"}}</button></form>
+          {{end}}
+          {{if ne .Status "resolved"}}
+          <form method="post" action="{{$.Base}}/alerts/{{.ID}}/resolve">{{template "csrf" $}}<input type="hidden" name="resolved" value="{{if $.ShowResolved}}1{{else}}0{{end}}"><button class="btn btn-quiet btn-sm" type="submit">{{$.T "alerts.resolve"}}</button></form>
+          {{else}}
+          <form method="post" action="{{$.Base}}/alerts/{{.ID}}/reopen">{{template "csrf" $}}<input type="hidden" name="resolved" value="{{if $.ShowResolved}}1{{else}}0{{end}}"><button class="btn btn-quiet btn-sm" type="submit">{{$.T "Reopen"}}</button></form>
+          {{end}}
+        </div>
+        {{end}}
+      </article>
+      {{end}}
+    </div>
+    {{else}}
+    <div class="empty-state compact">
+      <span class="empty-icon">{{template "icon-check"}}</span>
+      <h3>{{if .ShowResolved}}{{$.T "No alerts recorded yet"}}{{else}}{{$.T "No active alerts"}}{{end}}</h3>
+      <p>{{$.T "Failed or warning runs, overdue jobs and connection problems will appear here."}}</p>
+    </div>
+    {{end}}
+  </section>
+
+  {{if .IsAdmin}}
+  <section class="panel" id="restore-policies">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "alerts.policies"}} <span class="count-pill">{{len .Policies}}</span></h2>
+        <p class="panel-sub">{{$.T "Decide how often each backup must pass a restore test, whose results move the due date, and when overdue backups alert or are tested on connect. The oldest enabled matching filtered policy wins; otherwise the oldest all-backups policy applies."}}</p>
+      </div>
+      {{if .EditPolicy.ID}}<a class="panel-link" href="{{.Base}}/alerts#restore-policies">{{$.T "Cancel edit"}}</a>{{end}}
+    </div>
+    {{if .Policies}}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th scope="col">{{$.T "Policy"}}</th><th scope="col">{{$.T "Pass every"}}</th><th scope="col">{{$.T "Test frequency"}}</th><th scope="col">{{$.T "Applies to"}}</th><th scope="col">{{$.T "Actions"}}</th><th scope="col">{{$.T "State"}}</th><th scope="col"></th></tr></thead>
+        <tbody>
+          {{range .Policies}}
+          <tr>
+            <td data-label="Policy"><strong>{{.Name}}</strong><span class="item-sub">{{.ActionSummary}}</span></td>
+            <td data-label="Pass every" class="num">{{.IntervalSummary}}</td>
+            <td data-label="Test frequency">{{.FrequencySummary}}</td>
+            <td data-label="Applies to">{{.FilterSummary}}</td>
+            <td data-label="Actions">{{if .AlertOverdue}}<span class="chip">{{$.T "Alert overdue"}}</span>{{end}}{{if .RunOnConnect}} <span class="chip">{{$.T "Run on connect"}}</span>{{end}}{{if .SendFrequency}} <span class="chip">{{$.T "Send frequency"}}</span>{{end}}</td>
+            <td data-label="State"><span class="badge badge-{{if .Enabled}}success{{else}}muted{{end}}"><span class="badge-dot" aria-hidden="true"></span>{{if .Enabled}}{{$.T "Enabled"}}{{else}}{{$.T "Disabled"}}{{end}}</span></td>
+            <td class="cell-actions">
+              <a class="btn btn-secondary btn-sm" href="{{$.Base}}/alerts?policy={{.ID}}#restore-policies">{{$.T "Edit"}}</a>
+              <form method="post" action="{{$.Base}}/restore-policies/{{.ID}}/delete" data-confirm="Delete restore test policy {{.Name}}? Backups move to the next matching policy.">
+                {{template "csrf" $}}
+                <button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Delete"}}</button>
+              </form>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <div class="empty-inline"><div><strong>{{$.T "No restore test policies yet"}}</strong><span>{{$.T "Backups are not checked for restore tests until a policy is created."}}</span></div></div>
+    {{end}}
+    {{$p := .EditPolicy}}
+    <form method="post" action="{{if $p.ID}}{{.Base}}/restore-policies/{{$p.ID}}{{else}}{{.Base}}/restore-policies{{end}}" class="form-stack">
+      {{template "csrf" .}}
+      <h3>{{if $p.ID}}{{$.T "Edit policy ·"}} {{$p.Name}}{{else}}{{$.T "Create policy"}}{{end}}</h3>
+      <div class="field-row">
+        <label class="field grow"><span class="field-label">{{$.T "Policy name"}}</span><input class="input" type="text" name="name" maxlength="120" value="{{$p.Name}}" required placeholder="{{$.T "e.g. Weekly critical backups"}}"></label>
+        <label class="field"><span class="field-label">{{$.T "Pass a test every"}}</span>
+          <div class="field-row">
+            <input class="input" type="number" name="interval_value" min="1" max="5256000" value="{{$p.IntervalValue}}" required aria-label="{{$.T "Interval value"}}">
+            <select class="input select" name="interval_unit" aria-label="{{$.T "Interval unit"}}">
+              <option value="hours"{{if eq $p.IntervalUnit "hours"}} selected{{end}}>{{$.T "Hours"}}</option>
+              <option value="days"{{if eq $p.IntervalUnit "days"}} selected{{end}}>{{$.T "Days"}}</option>
+              <option value="weeks"{{if eq $p.IntervalUnit "weeks"}} selected{{end}}>{{$.T "Weeks"}}</option>
+              <option value="minutes"{{if eq $p.IntervalUnit "minutes"}} selected{{end}}>{{$.T "Minutes"}}</option>
+            </select>
+          </div>
+        </label>
+        <label class="field"><span class="field-label">{{$.T "Test frequency (optional)"}}</span>
+          <div class="field-row">
+            <input class="input" type="number" name="frequency_value" min="1" max="5256000" value="{{if gt $p.FrequencyValue 0}}{{$p.FrequencyValue}}{{end}}" placeholder="{{$.T "Automatic"}}" aria-label="{{$.T "Frequency value"}}">
+            <select class="input select" name="frequency_unit" aria-label="{{$.T "Frequency unit"}}">
+              <option value="hours"{{if eq $p.FrequencyUnit "hours"}} selected{{end}}>{{$.T "Hours"}}</option>
+              <option value="days"{{if eq $p.FrequencyUnit "days"}} selected{{end}}>{{$.T "Days"}}</option>
+              <option value="weeks"{{if eq $p.FrequencyUnit "weeks"}} selected{{end}}>{{$.T "Weeks"}}</option>
+              <option value="minutes"{{if eq $p.FrequencyUnit "minutes"}} selected{{end}}>{{$.T "Minutes"}}</option>
+            </select>
+          </div>
+          <span class="field-hint">{{$.T "Empty means a third of the interval. A manual frequency must be shorter than the interval."}}</span>
+        </label>
+      </div>
+      <div class="field-row">
+        <label class="check-field"><input type="checkbox" name="enabled" value="1"{{if $p.Enabled}} checked{{end}}><span>{{$.T "Enabled"}}</span></label>
+        <label class="check-field"><input type="checkbox" name="alert_overdue" value="1"{{if $p.AlertOverdue}} checked{{end}}><span>{{$.T "Alert when overdue"}}</span></label>
+        <label class="check-field"><input type="checkbox" name="run_on_connect" value="1"{{if $p.RunOnConnect}} checked{{end}}><span>{{$.T "Run on connect near the due date"}}</span></label>
+        <label class="check-field"><input type="checkbox" name="send_frequency" value="1"{{if $p.SendFrequency}} checked{{end}}><span>{{$.T "Send test frequency to clients"}}</span></label>
+      </div>
+      <div class="field-row">
+        <label class="field grow"><span class="field-label">{{$.T "Machine name pattern"}}</span><input class="input mono" type="text" name="machine_pattern" maxlength="1000" value="{{$p.MachinePattern}}" placeholder="Office-*,Laptop-*"><span class="field-hint">{{$.T "Full name, case sensitive;"}} <code>*</code> and <code>?</code>; separate patterns with commas.</span></label>
+        <label class="field grow"><span class="field-label">{{$.T "Backup name pattern"}}</span><input class="input mono" type="text" name="backup_pattern" maxlength="1000" value="{{$p.BackupPattern}}" placeholder="*Documents*"></label>
+      </div>
+      <div class="grant-grid">
+        <fieldset class="grant-card">
+          <legend>{{$.T "Limit to machines (optional)"}}</legend>
+          {{range .PolicyMachines}}<label class="check-field"><input type="checkbox" name="machine_ids" value="{{.ID}}"{{if index $p.SelectedMachines .ID}} checked{{end}}><span>{{.DisplayName}}</span></label>{{else}}<span class="muted">{{$.T "No machines registered."}}</span>{{end}}
+        </fieldset>
+        <fieldset class="grant-card">
+          <legend>{{$.T "Limit to backups (optional)"}}</legend>
+          {{range .PolicyBackups}}<label class="check-field"><input type="checkbox" name="backup_refs" value="{{.Key}}"{{if index $p.SelectedBackups .Key}} checked{{end}}><span>{{.Label}}</span></label>{{else}}<span class="muted">{{$.T "No backup jobs have reported yet."}}</span>{{end}}
+        </fieldset>
+      </div>
+      <p class="field-hint">{{$.T "With no filters the policy applies to all backups. Any matching filter selects the backup; a filtered policy takes precedence over an unfiltered policy regardless of creation order."}}</p>
+      <div><button class="btn btn-primary" type="submit">{{if $p.ID}}{{$.T "Save policy"}}{{else}}{{$.T "Create policy"}}{{end}}</button></div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "alerts.deliveries"}}</h2>
+        <p class="panel-sub">{{$.T "Queued, sent and failed notification attempts. Failed attempts retry with backoff before stopping."}}</p>
+      </div>
+      <a class="panel-link" href="{{.Base}}/settings#notifications">{{$.T "Channel settings"}} <span aria-hidden="true">→</span></a>
+    </div>
+    {{if .Deliveries}}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th scope="col">{{$.T "Alert"}}</th><th scope="col">{{$.T "Channel"}}</th><th scope="col">{{$.T "Target"}}</th><th scope="col">{{$.T "Status"}}</th><th scope="col">{{$.T "Attempts"}}</th><th scope="col">{{$.T "Last error"}}</th><th scope="col"></th></tr></thead>
+        <tbody>
+          {{range .Deliveries}}
+          <tr>
+            <td data-label="Alert"><strong>{{.AlertTitle}}</strong><span class="item-sub">{{reltime .CreatedAt}}</span></td>
+            <td data-label="Channel"><span class="chip">{{.Channel}}</span></td>
+            <td data-label="Target" class="truncate" title="{{.Target}}">{{clip .Target 42}}</td>
+            <td data-label="Status"><span class="badge badge-{{if eq .Status "sent"}}success{{else if eq .Status "failed"}}failed{{else}}warning{{end}}"><span class="badge-dot" aria-hidden="true"></span>{{categoryTitle .Status}}</span>{{if .SentAt}}<span class="item-sub">{{reltime .SentAt}}</span>{{end}}</td>
+            <td data-label="Attempts" class="num">{{.Attempts}}</td>
+            <td data-label="Last error" class="truncate" title="{{.LastError}}">{{default .LastError "—"}}</td>
+            <td class="cell-action">{{if eq .Status "failed"}}<form method="post" action="{{$.Base}}/alerts/deliveries/{{.ID}}/retry">{{template "csrf" $}}<button class="btn btn-secondary btn-sm" type="submit">{{$.T "Retry"}}</button></form>{{end}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <div class="empty-inline"><div><strong>{{$.T "No notification deliveries yet"}}</strong><span>{{$.T "Configure a channel in Settings, then new alerts are queued automatically."}}</span></div></div>
+    {{end}}
+  </section>
+  {{end}}
+</div>
+{{end}}

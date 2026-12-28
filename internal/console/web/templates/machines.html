@@ -1,0 +1,318 @@
+{{define "content"}}
+<div id="live-region" data-live-url="{{.LiveURL}}">
+  {{if .IsAdmin}}
+  <nav class="page-tabs" aria-label="{{$.T "Machine management"}}">
+    <a class="is-active" href="{{.Base}}/machines" aria-current="page">{{$.T "Machines"}}</a>
+    {{if not .Confidential}}<a href="{{.Base}}/configs">{{$.T "Configurations"}}</a>{{end}}
+    <a href="{{.Base}}/links">{{$.T "Links"}}</a>
+  </nav>
+  {{end}}
+  <section class="stats-grid" aria-label="{{$.T "Machine summary"}}">
+    <article class="stat-card">
+      <div class="stat-top"><span class="stat-icon stat-icon-primary">{{template "icon-machines"}}</span><span class="stat-kicker">{{$.T "Online now"}}</span></div>
+      <p class="stat-value">{{.ConnectedCount}}<span class="stat-denom"> / {{.ActiveCount}}</span></p>
+      <p class="stat-label">{{$.T "Connected machines"}}</p>
+      <p class="stat-note">{{if eq .ActiveCount 0}}{{$.T "No machines registered yet"}}{{else if eq .ConnectedCount .ActiveCount}}{{$.T "Every registered machine is connected"}}{{else}}{{sub .ActiveCount .ConnectedCount}} {{$.T "offline"}}{{end}}</p>
+    </article>
+    <article class="stat-card">
+      <div class="stat-top"><span class="stat-icon stat-icon-info">{{template "icon-jobs"}}</span><span class="stat-kicker">{{$.T "Monitored"}}</span></div>
+      <p class="stat-value">{{.ActiveCount}}</p>
+      <p class="stat-label">{{$.T "Registered machines"}}</p>
+      <p class="stat-note">{{$.T "Remote-control credentials that are currently accepted"}}</p>
+    </article>
+    <article class="stat-card">
+      <div class="stat-top"><span class="stat-icon stat-icon-warning">{{template "icon-clock"}}</span><span class="stat-kicker">{{$.T "Approval"}}</span></div>
+      <p class="stat-value">{{.PendingCount}}</p>
+      <p class="stat-label">{{.T "machines.pending"}}</p>
+      <p class="stat-note">{{if gt .PendingCount 0}}{{$.T "Review requests before their claim links expire"}}{{else}}{{$.T "No requests in the queue"}}{{end}}</p>
+    </article>
+  </section>
+
+  <div class="list-toolbar">
+    <form method="get" action="{{.Base}}/machines" class="machine-search" role="search">
+      <input class="input" type="search" name="search" value="{{.Search}}" placeholder="{{$.T "Search machines, IDs or groups"}}" aria-label="{{$.T "Search machines"}}">
+      <select class="input select" name="group" aria-label="{{$.T "Filter by group"}}">
+        <option value="">{{.T "common.all_groups"}}</option>
+        {{range .AllGroups}}<option value="{{.}}"{{if eq $.GroupFilter .}} selected{{end}}>{{.}}</option>{{end}}
+      </select>
+      <details class="row-menu">
+        <summary class="btn btn-secondary btn-sm">{{$.T "Status"}}{{if .StatusFilters}} ({{len .StatusFilters}}){{end}}</summary>
+        <div class="row-menu-panel">
+          <label class="check-field"><input type="checkbox" name="status" value="success"{{if index .StatusFilterMap "success"}} checked{{end}}><span>{{$.T "Success"}}</span></label>
+          <label class="check-field"><input type="checkbox" name="status" value="warning"{{if index .StatusFilterMap "warning"}} checked{{end}}><span>{{$.T "Warning"}}</span></label>
+          <label class="check-field"><input type="checkbox" name="status" value="failed"{{if index .StatusFilterMap "failed"}} checked{{end}}><span>{{$.T "Failed"}}</span></label>
+          <label class="check-field"><input type="checkbox" name="status" value="interrupted"{{if index .StatusFilterMap "interrupted"}} checked{{end}}><span>{{$.T "Interrupted"}}</span></label>
+          <label class="check-field"><input type="checkbox" name="status" value="running"{{if index .StatusFilterMap "running"}} checked{{end}}><span>{{$.T "Running"}}</span></label>
+        </div>
+      </details>
+      {{if .AllTags}}
+      <details class="row-menu">
+        <summary class="btn btn-secondary btn-sm">{{$.T "Tags"}}{{if .TagFilters}} ({{len .TagFilters}}){{end}}</summary>
+        <div class="row-menu-panel">
+          {{range .AllTags}}<label class="check-field"><input type="checkbox" name="tag" value="{{.}}"{{if index $.TagFilterMap .}} checked{{end}}><span>#{{.}}</span></label>{{end}}
+        </div>
+      </details>
+      {{end}}
+      <select class="input select" name="sort" aria-label="{{$.T "Sort machines"}}">
+        <option value="last_online"{{if eq .Sort "last_online"}} selected{{end}}>{{$.T "Sort: last online"}}</option>
+        <option value="last_backup"{{if eq .Sort "last_backup"}} selected{{end}}>{{$.T "Sort: last backup"}}</option>
+        <option value="name"{{if eq .Sort "name"}} selected{{end}}>{{$.T "Sort: name"}}</option>
+        <option value="source"{{if eq .Sort "source"}} selected{{end}}>{{$.T "Sort: source size"}}</option>
+        <option value="destination"{{if eq .Sort "destination"}} selected{{end}}>{{$.T "Sort: destination size"}}</option>
+      </select>
+      <button class="btn btn-secondary btn-sm" type="submit">{{$.T "Apply"}}</button>
+      {{if or .Search .TagFilters .GroupFilter .StatusFilters (ne .Sort "last_online")}}<a class="panel-link" href="{{.Base}}/machines">{{$.T "Clear"}}</a>{{end}}
+    </form>
+    <span class="toolbar-meta">{{len .Active}} {{$.T "shown"}}{{if .Search}} {{$.T "· search “"}}{{.Search}}”{{end}}{{if .TagFilters}} {{$.T "· tags"}} {{join .TagFilters " "}}{{end}}{{if .GroupFilter}} {{$.T "· group"}} {{.GroupFilter}}{{end}}{{if .StatusFilters}} {{$.T "· statuses"}} {{join .StatusFilters " "}}{{end}}</span>
+  </div>
+
+  {{if and .IsAdmin .Pending}}
+  <section class="panel panel-warning">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "machines.pending"}} <span class="count-pill">{{len .Pending}}</span></h2>
+        <p class="panel-sub">{{$.T "Approve only machines you expected to register. Their identifiers are self-reported."}}</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table machine-table" data-columns-table>
+        <thead><tr><th scope="col">{{$.T "Machine"}}</th><th scope="col">{{$.T "System"}}</th><th scope="col">{{$.T "Requested"}}</th><th scope="col">{{$.T "Expires"}}</th><th scope="col">{{$.T "Actions"}}</th></tr></thead>
+        <tbody>
+          {{range .Pending}}
+          <tr>
+            <td data-label="Machine"><div class="machine-cell"><span class="avatar avatar-sm">{{initial .MachineName}}</span><div><strong>{{.MachineName}}</strong><span class="item-sub mono" title="{{.MachineID}}">{{clip .MachineID 28}}</span></div></div></td>
+            <td data-label="System">{{default .OS "Unknown"}} {{$.T "· Duplicati"}} {{default .Version "unknown"}}<span class="item-sub">{{default .PackageType "Package not reported"}}</span></td>
+            <td data-label="Requested">{{reltime .CreatedAt}}</td>
+            <td data-label="Expires">{{datetime .ExpiresAt}}<span class="item-sub">{{reltime .ExpiresAt}}</span></td>
+            <td data-label="Actions" class="cell-actions">
+              <form method="post" action="{{$.Base}}/enrollments/{{.ID}}/approve">{{template "csrf" $}}<button class="btn btn-primary btn-sm" type="submit">{{$.T "Approve"}}</button></form>
+              <form method="post" action="{{$.Base}}/enrollments/{{.ID}}/reject">{{template "csrf" $}}<button class="btn btn-secondary btn-sm" type="submit">{{$.T "Reject"}}</button></form>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {{end}}
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "nav.machines"}} <span class="count-pill">{{len .Active}}</span></h2>
+        <p class="panel-sub">{{$.T "Status, last backup, sizes and Duplicati version for every registered machine"}}</p>
+      </div>
+      <div class="panel-actions">
+        <nav class="range-switch" aria-label="{{$.T "Machines layout"}}">
+          <a class="{{if eq .View "table"}}is-active{{end}}" href="{{.TableURL}}">{{$.T "Table"}}</a>
+          <a class="{{if eq .View "cards"}}is-active{{end}}" href="{{.CardsURL}}">{{$.T "Cards"}}</a>
+        </nav>
+        <a class="panel-link" href="{{.ExportCSV}}">{{.T "common.export_csv"}}</a>
+        <a class="panel-link" href="{{.ExportJSON}}">{{.T "common.export_json"}}</a>
+        {{if .IsAdmin}}<a class="panel-link" href="{{.Base}}/settings#enrollment">{{$.T "Registration links"}} <span aria-hidden="true">→</span></a>{{end}}
+        <details class="row-menu columns-menu">
+          <summary class="btn btn-secondary btn-sm">{{.T "machines.columns"}}</summary>
+          <div class="row-menu-panel">
+            <label class="check-field"><input type="checkbox" data-col-toggle="tags"{{if not (index .HiddenMachineColumnsMap "tags")}} checked{{end}}><span>{{$.T "Tags"}}</span></label>
+            <label class="check-field"><input type="checkbox" data-col-toggle="status"{{if not (index .HiddenMachineColumnsMap "status")}} checked{{end}}><span>{{$.T "Status"}}</span></label>
+            <label class="check-field"><input type="checkbox" data-col-toggle="last-online"{{if not (index .HiddenMachineColumnsMap "last-online")}} checked{{end}}><span>{{$.T "Last online"}}</span></label>
+            <label class="check-field"><input type="checkbox" data-col-toggle="last-backup"{{if not (index .HiddenMachineColumnsMap "last-backup")}} checked{{end}}><span>{{$.T "Last backup"}}</span></label>
+            <label class="check-field"><input type="checkbox" data-col-toggle="restore"{{if not (index .HiddenMachineColumnsMap "restore")}} checked{{end}}><span>{{$.T "Restore test"}}</span></label>
+            <label class="check-field"><input type="checkbox" data-col-toggle="source"{{if not (index .HiddenMachineColumnsMap "source")}} checked{{end}}><span>{{$.T "Source"}}</span></label>
+            <label class="check-field"><input type="checkbox" data-col-toggle="destination"{{if not (index .HiddenMachineColumnsMap "destination")}} checked{{end}}><span>{{$.T "Destination"}}</span></label>
+            <label class="check-field"><input type="checkbox" data-col-toggle="version"{{if not (index .HiddenMachineColumnsMap "version")}} checked{{end}}><span>{{$.T "Version"}}</span></label>
+          </div>
+        </details>
+      </div>
+    </div>
+    {{if .Active}}
+    {{if eq .View "cards"}}
+    <div class="machine-card-grid">
+      {{range .Active}}
+      <article class="panel machine-card">
+        <div class="machine-cell">
+          <span class="avatar avatar-sm">{{initial .DisplayName}}</span>
+          <div class="machine-cell-text">
+            <a class="item-title" href="{{.Href}}">{{.DisplayName}}</a>
+            <span class="item-sub mono">{{clip (default .ReportedMachineID .ID) 20}}</span>
+            {{if .GroupName}}<span class="item-sub">{{.GroupName}}</span>{{end}}
+          </div>
+        </div>
+        <div class="tag-row">{{range .Tags}}<span class="tag-pill">#{{.}}</span>{{end}}</div>
+        <div class="event-meta">
+          {{if .Connected}}<span class="online-now"><span class="live-dot is-on" aria-hidden="true"></span>{{$.T "table.online"}}</span>{{else if .LastSeenAt}}<span>{{$.T "Seen"}} {{reltime .LastSeenAt}}</span>{{else}}<span class="muted">{{$.T "table.never"}}</span>{{end}}
+          {{if .LastBackupAt}}<span>{{$.T "Backup"}} {{reltime .LastBackupAt}}</span>{{else}}<span class="muted">{{$.T "table.no_backup"}}</span>{{end}}
+          <span>{{.JobCount}} {{if eq .JobCount 1}}{{$.T "job"}}{{else}}{{$.T "jobs"}}{{end}}</span>
+        </div>
+        <div class="event-meta">
+          <span>{{$.T "Restore:"}} <span class="badge badge-{{.RestoreClass}}">{{.RestoreLabel}}</span></span>
+          <span>Duplicati {{default .Version "—"}}{{if olderVersion .Version $.LatestVersion}} <span class="badge badge-warning">{{$.T "Update"}}</span>{{end}}</span>
+        </div>
+        <div class="panel-actions">
+          <a class="btn btn-secondary btn-sm" href="{{.Href}}">{{$.T "Open"}}</a>
+          {{if $.IsAdmin}}<a class="btn btn-quiet btn-sm" href="{{.Href}}#configs">{{$.T "Assign backups"}}</a>{{end}}
+        </div>
+      </article>
+      {{end}}
+    </div>
+    {{else}}
+    <div class="table-wrap">
+      <table class="data-table machine-table{{range .HiddenMachineColumns}} hide-col-{{.}}{{end}}" data-columns-table>
+        <thead>
+          <tr>
+            <th scope="col">{{.T "common.machine"}}</th>
+            <th scope="col" class="col-tags">{{$.T "Tags"}}</th>
+            <th scope="col" class="col-status">{{.T "common.status"}}</th>
+            <th scope="col" class="col-last-online">{{$.T "Last online"}}</th>
+            <th scope="col" class="col-last-backup">{{$.T "Last backup"}}</th>
+            <th scope="col" class="col-restore">{{$.T "Restore test"}}</th>
+            <th scope="col" class="num col-source">{{$.T "Source"}}</th>
+            <th scope="col" class="num col-destination">{{$.T "Destination"}}</th>
+            <th scope="col" class="col-version">{{$.T "Version"}}</th>
+            <th scope="col"><span class="sr-only">{{.T "common.actions"}}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Active}}
+          <tr>
+            <td data-label="Machine">
+              <div class="machine-cell">
+                <span class="avatar avatar-sm">{{initial .DisplayName}}</span>
+                <div class="machine-cell-text">
+                  <a class="item-title" href="{{.Href}}" title="Machine id: {{.ID}}">{{.DisplayName}}</a>
+                  <span class="item-sub mono" title="{{default .ReportedMachineID .ID}}">{{clip (default .ReportedMachineID .ID) 18}}</span>
+                  {{if .GroupName}}<span class="item-sub">{{.GroupName}}</span>{{end}}
+                </div>
+              </div>
+            </td>
+            <td data-label="Tags" class="col-tags">
+              <div class="tag-row">
+                {{range .Tags}}<span class="tag-pill">#{{.}}</span>{{end}}
+                {{if $.IsAdmin}}<a class="row-edit" href="{{.Href}}#profile" title="{{$.T "Edit tags and profile"}}">{{$.T "Edit"}}</a>{{end}}
+              </div>
+            </td>
+            <td data-label="Status" class="col-status">
+              {{if .BackupStates}}
+              <div class="status-strip" aria-label="{{$.T "Latest result for each backup job"}}">
+                {{range .BackupStates}}<a class="status-dot status-{{.Class}}" href="{{.Href}}" title="{{.Title}}" aria-label="{{.Title}}"></a>{{end}}
+              </div>
+              <span class="item-sub">{{.JobCount}} {{if eq .JobCount 1}}{{$.T "job"}}{{else}}{{$.T "jobs"}}{{end}}</span>
+              {{else}}<span class="muted">{{$.T "table.no_reports"}}</span>{{end}}
+            </td>
+            <td data-label="Last online" class="col-last-online">
+              {{if .Connected}}<span class="online-now"><span class="live-dot is-on" aria-hidden="true"></span>{{$.T "table.online"}}</span>
+              {{else if .LastSeenAt}}{{reltime .LastSeenAt}}
+              {{else}}<span class="muted">{{$.T "table.never"}}</span>{{end}}
+            </td>
+            <td data-label="Last backup" class="col-last-backup">
+              {{if .Running}}
+              <div class="inline-progress"><progress class="progress" max="100" value="{{.Running.ProgressPct}}">{{.Running.ProgressPct}}%</progress><span>{{.Running.ProgressPct}}%</span></div>
+              <span class="item-sub">{{default .Running.BackupName .Running.BackupID}} {{$.T "running"}}</span>
+              {{else if .LastBackupAt}}<span class="{{.LastBackupClass}}">{{reltime .LastBackupAt}}</span>
+              {{else}}<span class="muted">{{$.T "table.no_backup"}}</span>{{end}}
+            </td>
+            <td data-label="Restore test" class="col-restore">
+              {{if ne .RestoreLabel "—"}}<a class="badge badge-{{.RestoreClass}}" href="{{.Href}}#restore-tests" title="{{if .RestoreLastAt}}Last test {{datetime .RestoreLastAt}}{{else}}No restore test recorded{{end}}"><span class="badge-dot" aria-hidden="true"></span>{{.RestoreLabel}}</a>{{if .RestoreLastAt}}<span class="item-sub">{{reltime .RestoreLastAt}}</span>{{end}}{{else}}<span class="muted">—</span>{{end}}
+            </td>
+            <td data-label="Source" class="num col-source">{{if gt .SourceBytes 0}}{{bytes .SourceBytes}}{{else}}<span class="muted">—</span>{{end}}</td>
+            <td data-label="Destination" class="num col-destination">{{if gt .DestinationBytes 0}}{{bytes .DestinationBytes}}{{else}}<span class="muted">—</span>{{end}}</td>
+            <td data-label="Version" class="col-version">{{default .Version "—"}}{{if olderVersion .Version $.LatestVersion}} <span class="badge badge-warning" title="Latest on channel: {{$.LatestVersion}}">{{$.T "Update"}}</span>{{end}}<span class="item-sub">{{default .OS ""}}</span></td>
+            <td class="cell-action">
+              {{if not $.IsAdmin}}<a class="btn btn-secondary btn-sm" href="{{.Href}}">{{$.T "Open"}}</a>{{else}}
+              <details class="row-menu">
+                <summary class="btn btn-secondary btn-sm" aria-label="Actions for {{.DisplayName}}">{{$.T "Details"}}</summary>
+                <div class="row-menu-panel">
+                  <a href="{{.Href}}">{{$.T "Open machine"}}</a>
+                  <a href="{{.Href}}#configs">{{$.T "Assign backups"}}</a>
+                  <a href="{{.Href}}#variables">{{$.T "Variables"}}</a>
+                  <a href="{{.Href}}#profile">{{$.T "Edit tags and notes"}}</a>
+                  {{if .DuplicatiURL}}<a href="{{.DuplicatiURL}}" target="_blank" rel="noopener noreferrer">{{$.T "Open Duplicati"}}</a>{{end}}
+                  <form method="post" action="{{$.Base}}/machines/{{.ID}}/restore-test">
+                    {{template "csrf" $}}
+                    <input type="hidden" name="from" value="machines">
+                    <button class="row-menu-button" type="submit">{{$.T "Run restore test"}}</button>
+                  </form>
+                  {{if .DuplicatiURL}}
+                  <form method="post" action="{{$.Base}}/settings/collect">
+                    {{template "csrf" $}}
+                    <input type="hidden" name="machine_id" value="{{.ID}}">
+                    <button class="row-menu-button" type="submit">{{$.T "Collect backup logs"}}</button>
+                  </form>
+                  {{end}}
+                  <form method="post" action="{{$.Base}}/machines/{{.ID}}/revoke" data-confirm="Revoke {{.DisplayName}}? Its token and callback URLs stop working immediately.">
+                    {{template "csrf" $}}
+                    <button class="row-menu-button row-menu-danger" type="submit">{{$.T "Revoke machine"}}</button>
+                  </form>
+                  <form method="post" action="{{$.Base}}/machines/{{.ID}}/delete" data-confirm="Delete {{.DisplayName}} and all of its console reports and alerts? Duplicati backup data is not touched, but the agent must be re-enrolled to reconnect.">
+                    {{template "csrf" $}}
+                    <button class="row-menu-button row-menu-danger" type="submit">{{$.T "Delete machine"}}</button>
+                  </form>
+                </div>
+              </details>
+              {{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{end}}
+    {{else}}
+    <div class="empty-state compact">
+      <span class="empty-icon">{{template "icon-machines"}}</span>
+      <h3>{{if or .Search .TagFilters .GroupFilter .StatusFilters}}{{$.T "No machines match this filter"}}{{else}}{{$.T "No machines registered yet"}}{{end}}</h3>
+      {{if or .Search .TagFilters .GroupFilter .StatusFilters}}<p>{{$.T "Clear the search or filters to see every machine."}}</p><a class="btn btn-secondary btn-sm" href="{{.Base}}/machines">{{$.T "Clear filter"}}</a>
+      {{else}}<p>{{$.T "Register a Duplicati agent against this console URL, or create an enrollment link in Settings."}}</p>
+      <code class="code-block">{{.Base}}/remotecontrol/register</code>{{end}}
+    </div>
+    {{end}}
+  </section>
+
+  {{if .Revoked}}
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "machines.revoked"}}</h2>
+        <p class="panel-sub">{{$.T "These credentials and callback URLs are no longer accepted"}}</p>
+      </div>
+      <span class="count-pill muted-pill">{{len .Revoked}}</span>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th scope="col">{{$.T "Machine"}}</th><th scope="col">{{$.T "System"}}</th><th scope="col">{{$.T "Last seen"}}</th><th scope="col">{{$.T "Reason"}}</th><th scope="col"></th></tr></thead>
+        <tbody>
+          {{range .Revoked}}
+          <tr>
+            <td data-label="Machine"><a class="item-title" href="{{.Href}}">{{.DisplayName}}</a><span class="item-sub mono">{{clip .ReportedMachineID 26}}</span></td>
+            <td data-label="System">{{default .OS "Unknown"}} · {{default .Version "—"}}</td>
+            <td data-label="Last seen">{{if .LastSeenAt}}{{reltime .LastSeenAt}}{{else}}{{$.T "Never"}}{{end}}</td>
+            <td data-label="Reason">{{default .LastError "Revoked"}}</td>
+            <td class="cell-action cell-actions">
+              <a class="btn btn-secondary btn-sm" href="{{.Href}}">{{$.T "Details"}}</a>
+              {{if $.IsAdmin}}<form method="post" action="{{$.Base}}/machines/{{.ID}}/delete" data-confirm="Delete revoked machine {{.DisplayName}} and its console history? Duplicati backup data is not touched.">{{template "csrf" $}}<button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Delete"}}</button></form>{{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {{end}}
+
+  {{if and .IsAdmin .Active}}
+  <section class="panel onboarding-panel">
+    <div class="onboarding-copy">
+      <span class="stat-icon stat-icon-primary">{{template "icon-plus"}}</span>
+      <div>
+        <h2>{{.T "machines.add"}}</h2>
+        <p>{{$.T "Register a Duplicati agent against this URL. Requests without a token wait for approval; an enrollment token from"}} <a href="{{.Base}}/settings#enrollment">{{$.T "Settings"}}</a> {{$.T "enrolls automatically."}}</p>
+      </div>
+    </div>
+    <div class="copy-field">
+      <code id="register-url">{{.Base}}/remotecontrol/register</code>
+      <button class="btn btn-secondary btn-sm" type="button" data-copy-target="#register-url">{{template "icon-copy"}}<span>{{$.T "Copy"}}</span></button>
+    </div>
+  </section>
+  {{end}}
+</div>
+{{end}}

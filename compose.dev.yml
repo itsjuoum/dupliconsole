@@ -1,0 +1,12 @@
+services:
+  dupliconsole:
+    build:
+      context: .
+    image: dupliconsole:dev
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "8267:8267"
+    volumes:
+      - ./data:/data

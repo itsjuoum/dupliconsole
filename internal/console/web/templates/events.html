@@ -1,0 +1,77 @@
+{{define "content"}}
+<div class="page-heading">
+  <div>
+    <h2>{{$.T "Console events"}}</h2>
+    <p class="page-sub">{{$.T "Enrollment, connection, settings and backup outcomes. Callback secrets and tokens are never recorded here."}}</p>
+  </div>
+</div>
+
+<form class="filter-bar" method="get" action="{{.Base}}/events" aria-label="{{$.T "Filter events"}}">
+  <label class="filter-field">
+    <span class="field-label">{{$.T "Level"}}</span>
+    <select class="input select" name="level">
+      <option value="">{{$.T "All levels"}}</option>
+      <option value="info"{{if eq .LevelFilter "info"}} selected{{end}}>{{$.T "Info"}}</option>
+      <option value="warning"{{if eq .LevelFilter "warning"}} selected{{end}}>{{$.T "Warning"}}</option>
+      <option value="error"{{if eq .LevelFilter "error"}} selected{{end}}>{{$.T "Error"}}</option>
+    </select>
+  </label>
+  <label class="filter-field">
+    <span class="field-label">{{$.T "Category"}}</span>
+    <select class="input select" name="category">
+      <option value="">{{$.T "All categories"}}</option>
+      <option value="enrollment"{{if eq .CatFilter "enrollment"}} selected{{end}}>{{$.T "Enrollment"}}</option>
+      <option value="connection"{{if eq .CatFilter "connection"}} selected{{end}}>{{$.T "Connection"}}</option>
+      <option value="job"{{if eq .CatFilter "job"}} selected{{end}}>{{$.T "Backup job"}}</option>
+      <option value="control"{{if eq .CatFilter "control"}} selected{{end}}>{{$.T "Control"}}</option>
+      <option value="ingest"{{if eq .CatFilter "ingest"}} selected{{end}}>{{$.T "Report ingestion"}}</option>
+      <option value="security"{{if eq .CatFilter "security"}} selected{{end}}>{{$.T "Security"}}</option>
+      <option value="system"{{if eq .CatFilter "system"}} selected{{end}}>{{$.T "System"}}</option>
+      <option value="machine"{{if eq .CatFilter "machine"}} selected{{end}}>{{$.T "Machine"}}</option>
+      <option value="config"{{if eq .CatFilter "config"}} selected{{end}}>{{$.T "Configuration"}}</option>
+      <option value="restore"{{if eq .CatFilter "restore"}} selected{{end}}>{{$.T "Restore test"}}</option>
+      <option value="alert"{{if eq .CatFilter "alert"}} selected{{end}}>{{$.T "Alert"}}</option>
+    </select>
+  </label>
+  <label class="filter-field filter-field-wide">
+    <span class="field-label">{{$.T "Machine"}}</span>
+    <select class="input select" name="machine">
+      <option value="">{{$.T "All machines"}}</option>
+      {{range .Machines}}<option value="{{.ID}}"{{if eq $.MachineFilter .ID}} selected{{end}}>{{.MachineName}}{{if eq .Status "revoked"}} {{$.T "(revoked)"}}{{end}}</option>{{end}}
+    </select>
+  </label>
+  <label class="filter-field filter-field-wide">
+    <span class="field-label">{{$.T "Search message"}}</span>
+    <input class="input" type="search" name="q" value="{{.Search}}" maxlength="200" placeholder="{{$.T "Search event text, category or machine ID"}}">
+  </label>
+  <div class="filter-actions">
+    <button class="btn btn-secondary" type="submit">{{template "icon-search"}}<span>{{$.T "Apply filters"}}</span></button>
+    {{if .Filtered}}<a class="btn btn-quiet" href="{{.Base}}/events">{{$.T "Clear"}}</a>{{end}}
+  </div>
+</form>
+
+<div id="live-region" data-live-url="{{.LiveURL}}">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{if .Filtered}}{{$.T "Filtered events"}}{{else}}{{$.T "Latest events"}}{{end}}</h2>
+        <p class="panel-sub">{{len .Events}} {{$.T "shown · newest first"}}</p>
+      </div>
+      <div class="panel-actions">
+        <a class="panel-link" href="{{.ExportCSV}}">{{$.T "Export CSV"}}</a>
+        <a class="panel-link" href="{{.ExportJSON}}">{{$.T "Export JSON"}}</a>
+      </div>
+    </div>
+    {{if .Events}}
+    {{template "eventFeed" .Events}}
+    {{else}}
+    <div class="empty-state compact">
+      <span class="empty-icon">{{template "icon-events"}}</span>
+      <h3>{{$.T "No events match"}}</h3>
+      <p>{{if .Filtered}}{{$.T "Try a different level, category, machine or search text, or clear the filters."}}{{else}}{{$.T "Console activity will be recorded here as machines enroll and connect."}}{{end}}</p>
+      {{if .Filtered}}<a class="btn btn-secondary" href="{{.Base}}/events">{{$.T "Clear filters"}}</a>{{end}}
+    </div>
+    {{end}}
+  </section>
+</div>
+{{end}}

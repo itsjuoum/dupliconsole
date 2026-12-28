@@ -1,0 +1,61 @@
+{{define "content"}}
+<div class="page-heading">
+  <div>
+    <h2>{{$.T "Application logs"}}</h2>
+    <p class="page-sub">{{$.T "Recent console log output from the running process (up to 1000 entries in memory). Secrets are never logged by the console."}}</p>
+  </div>
+</div>
+
+<form class="filter-bar" method="get" action="{{.Base}}/logs" aria-label="{{$.T "Filter application logs"}}">
+  <label class="filter-field">
+    <span class="field-label">{{$.T "Level"}}</span>
+    <select class="input select" name="level">
+      <option value="">{{$.T "All levels"}}</option>
+      <option value="debug"{{if eq .Level "debug"}} selected{{end}}>{{$.T "Debug"}}</option>
+      <option value="info"{{if eq .Level "info"}} selected{{end}}>{{$.T "Info"}}</option>
+      <option value="warning"{{if eq .Level "warning"}} selected{{end}}>{{$.T "Warning"}}</option>
+      <option value="error"{{if eq .Level "error"}} selected{{end}}>{{$.T "Error"}}</option>
+    </select>
+  </label>
+  <label class="filter-field filter-field-wide">
+    <span class="field-label">{{$.T "Search"}}</span>
+    <input class="input" type="search" name="q" value="{{.Query}}" maxlength="200" placeholder="{{$.T "Search messages and attributes"}}">
+  </label>
+  <div class="filter-actions">
+    <button class="btn btn-secondary" type="submit">{{template "icon-search"}}<span>{{$.T "Apply filters"}}</span></button>
+    {{if or .Query .Level}}<a class="btn btn-quiet" href="{{.Base}}/logs">{{$.T "Clear"}}</a>{{end}}
+  </div>
+</form>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "Log entries"}} <span class="count-pill">{{len .Entries}}</span></h2>
+      <p class="panel-sub">{{$.T "Newest first"}}</p>
+    </div>
+    <div class="panel-actions">
+      <a class="panel-link" href="{{.ExportCSV}}">{{$.T "Export CSV"}}</a>
+      <a class="panel-link" href="{{.ExportJSON}}">{{$.T "Export JSON"}}</a>
+    </div>
+  </div>
+  {{if .Entries}}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">{{$.T "Time"}}</th><th scope="col">{{$.T "Level"}}</th><th scope="col">{{$.T "Message"}}</th><th scope="col">{{$.T "Attributes"}}</th></tr></thead>
+      <tbody>
+        {{range .Entries}}
+        <tr>
+          <td data-label="Time" title="{{datetime .Time}}">{{reltime .Time}}<span class="item-sub">{{datetime .Time}}</span></td>
+          <td data-label="Level"><span class="badge badge-{{.LevelClass}}"><span class="badge-dot" aria-hidden="true"></span>{{categoryTitle .Level}}</span></td>
+          <td data-label="Message">{{.Message}}</td>
+          <td data-label="Attributes"><span class="mono small">{{default .Attrs "—"}}</span></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <div class="empty-inline"><div><strong>{{$.T "No log entries match"}}</strong><span>{{$.T "The buffer fills as the console logs connections, alerts, maintenance and errors. Try clearing filters."}}</span></div></div>
+  {{end}}
+</section>
+{{end}}

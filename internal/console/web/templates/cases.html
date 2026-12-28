@@ -1,0 +1,95 @@
+{{define "content"}}
+<nav class="page-tabs" aria-label="{{$.T "Alert Center"}}">
+  <a href="{{.Base}}/alerts">{{$.T "Alerts"}}</a>
+  <a class="is-active" href="{{.Base}}/cases" aria-current="page">{{$.T "Cases"}}</a>
+  {{if .IsAdmin}}<a href="{{.Base}}/monitoring">{{$.T "Monitoring"}}</a>{{end}}
+</nav>
+
+{{if not .Enabled}}
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "cases.off"}}</h2>
+      <p class="panel-sub">{{$.T "Cases group repeated reports about the same problem on one backup into one incident, count repeats, and close when the backup is well again. Tracking starts with the next report after cases are turned on; earlier problems do not get a case until they are reported again."}}</p>
+    </div>
+  </div>
+  {{if .IsAdmin}}
+  <form method="post" action="{{.Base}}/cases/enable">
+    {{template "csrf" .}}
+    <button class="btn btn-primary" type="submit">{{$.T "Turn on cases"}}</button>
+  </form>
+  {{else}}
+  <p class="panel-note">{{$.T "An administrator can turn cases on from this page."}}</p>
+  {{end}}
+</section>
+{{else}}
+<section class="stats-grid" aria-label="{{$.T "Case summary"}}">
+  <article class="stat-card">
+    <div class="stat-top"><span class="stat-icon stat-icon-warning">{{template "icon-alert"}}</span><span class="stat-kicker">{{$.T "Open"}}</span></div>
+    <p class="stat-value">{{.OpenCount}}</p>
+    <p class="stat-label">{{$.T "Open problems"}}</p>
+    <p class="stat-note">{{$.T "One open case per problem and backup; acknowledged cases stay open."}}</p>
+  </article>
+  <article class="stat-card">
+    <div class="stat-top"><span class="stat-icon stat-icon-success">{{template "icon-check"}}</span><span class="stat-kicker">{{$.T "Resolved"}}</span></div>
+    <p class="stat-value">{{.ResolvedCount}}</p>
+    <p class="stat-label">{{$.T "Resolved incidents"}}</p>
+    <p class="stat-note">{{$.T "A new report after resolution reopens the case as a new incident."}}</p>
+  </article>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{.T "cases.heading"}} <span class="count-pill">{{len .Cases}}</span></h2>
+      <p class="panel-sub">{{$.T "One case follows one problem on one backup across all its incidents. Open a case for its full history and related reports."}}</p>
+    </div>
+    <div class="panel-actions">
+      <nav class="range-switch" aria-label="{{$.T "Case status filter"}}">
+        <a class="{{if eq .Filter "open"}}is-active{{end}}" href="{{.Base}}/cases">{{.T "cases.open"}}</a>
+        <a class="{{if eq .Filter "resolved"}}is-active{{end}}" href="{{.Base}}/cases?status=resolved">{{.T "cases.resolved"}}</a>
+        <a class="{{if eq .Filter "all"}}is-active{{end}}" href="{{.Base}}/cases?status=all">{{.T "cases.all"}}</a>
+      </nav>
+      {{if .IsAdmin}}
+      <form method="post" action="{{.Base}}/cases/disable" data-confirm="{{$.T "Turn off alert cases? Existing open cases stay as they are and expire after 30 days; new problems are no longer tracked."}}">
+        {{template "csrf" .}}
+        <button class="btn btn-quiet btn-sm" type="submit">{{$.T "Turn off cases"}}</button>
+      </form>
+      {{end}}
+    </div>
+  </div>
+  {{if .Cases}}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">{{$.T "Problem"}}</th><th scope="col">{{.T "common.machine"}}</th><th scope="col">{{.T "common.backup_job"}}</th><th scope="col">{{$.T "Opened"}}</th><th scope="col">{{$.T "Last reported"}}</th><th scope="col">{{$.T "Reports"}}</th><th scope="col">{{$.T "Incident"}}</th><th scope="col">{{.T "common.status"}}</th><th scope="col"></th></tr></thead>
+      <tbody>
+        {{range .Cases}}
+        <tr>
+          <td data-label="Problem"><a class="item-title" href="{{$.Base}}/cases/{{.ID}}">{{.ProblemLabel}}</a><span class="item-sub">{{$.T "Case #"}}{{.ID}}</span></td>
+          <td data-label="Machine">{{default .MachineName "Unknown"}}</td>
+          <td data-label="Backup">{{default .BackupName .BackupID}}</td>
+          <td data-label="Opened" title="{{datetime .OpenedAt}}">{{reltime .OpenedAt}}</td>
+          <td data-label="Last reported" title="{{datetime .LastReportedAt}}">{{reltime .LastReportedAt}}</td>
+          <td data-label="Reports" class="num">{{.Reports}}</td>
+          <td data-label="Incident">{{if gt .Incident 1}}<span class="chip">{{$.T "Incident"}} {{.Incident}}</span>{{else}}<span class="muted">1</span>{{end}}</td>
+          <td data-label="Status">
+            <span class="badge badge-{{.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{.StatusLabel}}</span>
+            {{if and (eq .Status "resolved") .ResolvedReason}}<span class="item-sub">{{.ResolvedReason}}{{if .ResolvedAt}} · {{reltime .ResolvedAt}}{{end}}</span>{{end}}
+            {{if .AcknowledgedAt}}<span class="item-sub">{{$.T "by"}} {{default .AcknowledgedBy "administrator"}}{{if .AcknowledgedRef}} · {{.AcknowledgedRef}}{{end}} · {{reltime .AcknowledgedAt}}</span>{{end}}
+          </td>
+          <td class="cell-action"><a class="btn btn-secondary btn-sm" href="{{$.Base}}/cases/{{.ID}}">{{$.T "History"}}</a></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <div class="empty-state compact">
+    <span class="empty-icon">{{template "icon-check"}}</span>
+    <h3>{{if eq .Filter "resolved"}}{{$.T "No resolved cases yet"}}{{else}}{{$.T "No cases in this view"}}{{end}}</h3>
+    <p>{{$.T "New failures, warnings, missed backups, abnormal backups and restore test problems open cases on the next report."}}</p>
+  </div>
+  {{end}}
+</section>
+{{end}}
+{{end}}

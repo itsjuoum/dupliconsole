@@ -1,0 +1,417 @@
+{{define "content"}}
+{{$m := .Machine}}
+<a class="back-link" href="{{.Base}}/machines">{{$.T "← Machines"}}</a>
+<div id="live-region" data-live-url="{{.LiveURL}}">
+  <section class="panel machine-hero">
+    <div class="machine-hero-main">
+      <span class="avatar avatar-xl">{{initial $m.DisplayName}}</span>
+      <div class="machine-hero-text">
+        <div class="machine-hero-title">
+          <h2>{{$m.DisplayName}}</h2>
+          {{template "statusBadge" $m}}
+          <span class="badge badge-{{$m.SettingsClass}}"><span class="badge-dot" aria-hidden="true"></span>{{$m.SettingsLabel}}</span>
+        </div>
+        <p>{{default $m.OS "Unknown OS"}} {{$.T "· Duplicati"}} {{default $m.Version "unknown version"}}{{if olderVersion $m.Version .LatestVersion}} <span class="badge badge-warning" title="Latest on channel: {{.LatestVersion}}">{{$.T "Update available"}}</span>{{end}}{{if $m.PackageType}} · {{$m.PackageType}}{{end}}</p>
+        {{if $m.Alias}}<p class="muted">{{$.T "Reported name:"}} {{$m.MachineName}}</p>{{end}}
+        {{if $m.Notes}}<p>{{$m.Notes}}</p>{{end}}
+        <p class="muted">{{$.T "Organization:"}} {{.OrganizationName}}</p>
+        {{if $m.Tags}}<p class="tag-row">{{range $m.Tags}}<a class="tag-pill" href="{{$.Base}}/machines?tag={{.}}">#{{.}}</a>{{end}}</p>{{end}}
+        <p class="muted mono small">{{$m.ReportedMachineID}}</p>
+      </div>
+    </div>
+    {{if and .IsAdmin (eq $m.Status "active")}}
+    <form method="post" action="{{.Base}}/machines/{{$m.ID}}/revoke" data-confirm="Revoke {{$m.DisplayName}}? Its token and callback URLs stop working immediately.">
+      {{template "csrf" .}}
+      <button class="btn btn-quiet-danger" type="submit">{{$.T "Revoke machine"}}</button>
+    </form>
+    {{end}}
+  </section>
+
+  {{if or (eq $m.Status "revoked") $m.LastError}}
+  <div class="alert {{if eq $m.Status "revoked"}}alert-error{{else}}alert-warning{{end}}" role="status">
+    {{template "icon-alert"}}<span>{{if $m.LastError}}{{$m.LastError}}{{else}}{{$.T "This machine has been revoked and cannot connect."}}{{end}}</span>
+  </div>
+  {{end}}
+
+  {{if eq $m.ReportingState "paused"}}
+  <div class="alert alert-warning" role="alert">
+    {{template "icon-alert"}}
+    <div>
+      <strong>{{$.T "Reporting setup is paused"}}</strong>
+      <p>{{$.T "This agent still reports to another console. Duplicati's"}} <code>updatesettings</code> replaces reporting URLs <em>{{$.T "and"}}</em> {{$.T "console-managed backup configurations: backups managed by the previous console that DupliConsole does not send back can be deleted. Confirm only if you accept that."}}</p>
+      {{if $.IsAdmin}}
+      <form method="post" action="{{.Base}}/machines/{{$m.ID}}/enable-reporting" data-confirm="{{$.T "Enable DupliConsole reporting? Duplicati treats updatesettings as a full replacement; console-managed backup configurations not sent by DupliConsole can be removed."}}">
+        {{template "csrf" $}}
+        <button class="btn btn-primary btn-sm" type="submit">{{$.T "Confirm and enable reporting"}}</button>
+      </form>
+      {{end}}
+    </div>
+  </div>
+  {{end}}
+
+  {{if and .Connector .IsAdmin}}
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "machine.direct"}}</h2>
+        <p class="panel-sub">{{.Connector.URL}}{{if .Connector.AllowSelfSigned}} {{$.T "· self-signed certificate allowed"}}{{end}}{{if .Connector.AllowHTTP}} {{$.T "· plain HTTP allowed"}}{{end}}</p>
+      </div>
+      <span class="badge badge-{{if .Connector.LastError}}failed{{else}}success{{end}}"><span class="badge-dot" aria-hidden="true"></span>{{if .Connector.LastError}}{{$.T "Needs attention"}}{{else}}{{$.T "Configured"}}{{end}}</span>
+    </div>
+    <p class="panel-note">{{if .Connector.LastCollectAt}}{{$.T "Last collected"}} {{datetime .Connector.LastCollectAt}} ({{reltime .Connector.LastCollectAt}}).{{else}}{{$.T "No collection has completed yet."}}{{end}} {{$.T "Historical import only reads the Duplicati API."}}</p>
+    {{if .Connector.LastError}}<p class="card-error">{{template "icon-alert"}}<span>{{.Connector.LastError}}</span></p>{{end}}
+    <form method="post" action="{{.Base}}/settings/collect">
+      {{template "csrf" .}}
+      <input type="hidden" name="machine_id" value="{{.Connector.MachineID}}">
+      <button class="btn btn-secondary" type="submit">{{$.T "Collect new logs now"}}</button>
+    </form>
+    <div class="remote-actions">
+      <h3>{{$.T "Remote actions"}}</h3>
+      {{if .RemoteEnabled}}
+        {{if .RemoteTask}}
+        <p class="panel-note">{{$.T "Task"}} {{.RemoteTask.TaskID}} {{$.T "for"}} <strong>{{.RemoteTask.BackupName}}</strong> {{$.T "was started by this console"}} {{reltime .RemoteTask.StartedAt}}{{$.T ". DupliConsole only stops tasks it started itself."}}</p>
+        <form method="post" action="{{.Base}}/machines/{{$m.ID}}/remote" data-confirm="Ask Duplicati to stop {{.RemoteTask.BackupName}}? Only the task started by this console is targeted.">
+          {{template "csrf" .}}
+          <input type="hidden" name="action" value="cancel">
+          <button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Stop console-started task"}}</button>
+        </form>
+        {{end}}
+        {{if .Jobs}}
+        <div class="remote-job-list">
+          {{range .Jobs}}
+          <form method="post" action="{{$.Base}}/machines/{{$m.ID}}/remote">
+            {{template "csrf" $}}
+            <input type="hidden" name="action" value="start">
+            <input type="hidden" name="backup_id" value="{{.BackupID}}">
+            <button class="btn btn-secondary btn-sm" type="submit">{{$.T "Start"}} {{default .BackupName .BackupID}}</button>
+          </form>
+          {{end}}
+        </div>
+        {{end}}
+      {{else}}
+      <p class="panel-note">{{$.T "Start and stop controls are off. Set"}} <code>ENABLE_REMOTE_ACTIONS=true</code> on the console to enable them for direct Duplicati connections. Duplicati's own control level still applies to the account used.</p>
+      {{end}}
+    </div>
+  </section>
+  {{end}}
+
+  {{template "metricsPanel" .}}
+
+  <section class="panel" id="restore-tests">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "machine.restore_tests"}}</h2>
+        <p class="panel-sub">{{$.T "Restore tests verify a sample of files from the remote destination. A passing or warning result moves the policy due date; a failed test does not. Policies are managed in the"}} <a class="panel-link" href="{{.Base}}/alerts#restore-policies">{{$.T "Alert Center"}}</a>.</p>
+      </div>
+    </div>
+    {{if .RestoreTests}}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th scope="col">{{$.T "Backup job"}}</th><th scope="col">{{$.T "Policy"}}</th><th scope="col">{{$.T "Last restore test"}}</th><th scope="col">{{$.T "Next due"}}</th><th scope="col">{{$.T "Status"}}</th><th scope="col"></th></tr></thead>
+        <tbody>
+          {{range .RestoreTests}}
+          <tr>
+            <td data-label="Backup job"><strong>{{.BackupName}}</strong><span class="item-sub mono">{{.BackupID}}</span></td>
+            <td data-label="Policy">{{if .HasPolicy}}{{.PolicyName}}{{else}}<span class="muted">{{$.T "No matching policy"}}</span>{{end}}</td>
+            <td data-label="Last restore test">{{if .HasTest}}<a href="{{$.Base}}/restore-tests/{{.TestID}}">{{datetime .TestAt}}</a><span class="item-sub">{{reltime .TestAt}}</span>{{else}}<span class="muted">{{$.T "Never tested"}}</span>{{end}}</td>
+            <td data-label="Next due">{{if .DueAt}}{{datetime .DueAt}}{{if .Overdue}}<span class="item-sub">{{$.T "due"}} {{reltime .DueAt}}</span>{{end}}{{else}}<span class="muted">—</span>{{end}}</td>
+            <td data-label="Status"><span class="badge badge-{{.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{.StatusLabel}}</span></td>
+            <td class="cell-action">{{if $.IsAdmin}}
+              <form method="post" action="{{$.Base}}/machines/{{$m.ID}}/restore-test">
+                {{template "csrf" $}}
+                <input type="hidden" name="backup_id" value="{{.BackupID}}">
+                <button class="btn btn-secondary btn-sm" type="submit">{{$.T "Run restore test"}}</button>
+              </form>
+            {{end}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <div class="empty-inline"><div><strong>{{$.T "No backup jobs reported yet"}}</strong><span>{{$.T "Restore tests become available after this machine reports a backup."}}</span></div></div>
+    {{end}}
+  </section>
+
+  {{if .IsAdmin}}
+  <section class="panel" id="backup-jobs">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "machine.backup_jobs"}} <span class="count-pill">{{len .AllJobs}}</span></h2>
+        <p class="panel-sub">{{$.T "Console-side history grouped by reported backup ID. Deleting a job removes its runs, alerts, job rule and restore tests from this console only; Duplicati backup files and machine configuration are untouched."}}</p>
+      </div>
+    </div>
+    {{if .AllJobs}}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th scope="col">{{$.T "Backup job"}}</th><th scope="col">{{$.T "Backup ID"}}</th><th scope="col"></th></tr></thead>
+        <tbody>
+          {{range .AllJobs}}
+          <tr>
+            <td data-label="Backup job"><strong>{{default .BackupName .BackupID}}</strong></td>
+            <td data-label="Backup ID"><span class="mono small">{{.BackupID}}</span></td>
+            <td class="cell-action">
+              <form method="post" action="{{$.Base}}/machines/{{$m.ID}}/jobs/delete" data-confirm="Delete all console history for backup job {{default .BackupName .BackupID}}? Runs, alerts, rules and restore tests are removed from DupliConsole only; Duplicati backup data is not touched.">
+                {{template "csrf" $}}
+                <input type="hidden" name="backup_id" value="{{.BackupID}}">
+                <button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Delete job history"}}</button>
+              </form>
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <div class="empty-inline"><div><strong>{{$.T "No backup jobs reported yet"}}</strong><span>{{$.T "Jobs appear after this machine reports or imports backup runs."}}</span></div></div>
+    {{end}}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "machine.notify_settings"}}</h2>
+        <p class="panel-sub">{{$.T "Defaults for every alert on this machine. Leave a field empty to inherit the console default. Individual backup jobs can override these again."}}</p>
+      </div>
+    </div>
+    <form method="post" action="{{.Base}}/machines/{{$m.ID}}/notification-rule" class="form-stack">
+      {{template "csrf" .}}
+      <div class="field-row">
+        <label class="field"><span class="field-label">{{$.T "Minimum level"}}</span>
+          <select class="input select" name="notify_level">
+            <option value=""{{if eq .MachineRule.NotifyLevel ""}} selected{{end}}>{{$.T "Inherit console default"}}</option>
+            <option value="off"{{if eq .MachineRule.NotifyLevel "off"}} selected{{end}}>{{$.T "Off"}}</option>
+            <option value="info"{{if eq .MachineRule.NotifyLevel "info"}} selected{{end}}>{{$.T "Info — every run"}}</option>
+            <option value="warning"{{if eq .MachineRule.NotifyLevel "warning"}} selected{{end}}>{{$.T "Warning and above"}}</option>
+            <option value="error"{{if eq .MachineRule.NotifyLevel "error"}} selected{{end}}>{{$.T "Error and above"}}</option>
+            <option value="critical"{{if eq .MachineRule.NotifyLevel "critical"}} selected{{end}}>{{$.T "Critical only"}}</option>
+          </select>
+        </label>
+        <label class="field grow"><span class="field-label">{{$.T "Destination email override"}}</span><input class="input" type="text" name="email_to" value="{{.MachineRule.EmailTo}}" placeholder="{{$.T "Leave empty to inherit; comma-separated recipients"}}"></label>
+        <label class="field"><span class="field-label">{{$.T "ntfy topic override"}}</span><input class="input" type="text" name="ntfy_topic" value="{{.MachineRule.NtfyTopic}}" maxlength="64" placeholder="{{$.T "Leave empty to inherit"}}"></label>
+      </div>
+      <div><button class="btn btn-secondary" type="submit">{{$.T "Save machine notification settings"}}</button></div>
+    </form>
+  </section>
+  {{end}}
+
+  {{if .IsAdmin}}
+  <div class="grid-two">
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>{{.T "machine.profile"}}</h2><p class="panel-sub">{{$.T "Console-managed labels. The reported machine identity is never changed."}}</p></div>
+      </div>
+      <form method="post" action="{{.Base}}/machines/{{$m.ID}}/profile" class="form-stack">
+        {{template "csrf" .}}
+        <div class="field-row">
+          <label class="field grow"><span class="field-label">{{$.T "Alias"}}</span><input class="input" type="text" name="alias" maxlength="80" value="{{$m.Alias}}" placeholder="{{$m.MachineName}}"></label>
+          <label class="field grow"><span class="field-label">{{$.T "Group"}}</span><input class="input" type="text" name="group_name" maxlength="80" value="{{$m.GroupName}}" placeholder="{{$.T "e.g. Office"}}"></label>
+          <label class="field grow"><span class="field-label">{{$.T "Organization"}}</span>
+            <select class="input select" name="organization_id">
+              {{range .Organizations}}<option value="{{.ID}}"{{if eq $m.OrganizationID .ID}} selected{{end}}>{{.Label}}</option>{{end}}
+            </select>
+          </label>
+        </div>
+        <label class="field"><span class="field-label">{{$.T "Tags"}}</span><input class="input" type="text" name="tags" value="{{join $m.Tags ", "}}" placeholder="{{$.T "nas, offsite, critical"}}"><span class="field-hint">{{$.T "Comma-separated. Tags are lower-cased; use filters on the Machines page."}}</span></label>
+        <label class="field"><span class="field-label">{{$.T "Notes"}}</span><textarea class="input" name="notes" rows="2" maxlength="2000" placeholder="{{$.T "Owner, location or anything useful during an incident"}}">{{$m.Notes}}</textarea></label>
+        <div><button class="btn btn-secondary" type="submit">{{$.T "Save profile"}}</button></div>
+      </form>
+    </section>
+
+    {{if .RuleSet}}
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>{{.T "machine.job_rule"}} · {{.RuleBackupName}}</h2><p class="panel-sub">{{$.T "Per-job notifications and overdue detection for the most recent backup job on this machine."}}</p></div>
+      </div>
+      <form method="post" action="{{.Base}}/jobs/{{(index .Runs 0).ID}}/rule" class="form-stack">
+        {{template "csrf" .}}
+        <div class="field-row">
+          <label class="field grow"><span class="field-label">{{$.T "Notify on this job"}}</span>
+            <select class="input select" name="notify_mode">
+              <option value=""{{if eq .Rule.NotifyMode ""}} selected{{end}}>{{$.T "Inherit machine default"}}</option>
+              <option value="off"{{if eq .Rule.NotifyMode "off"}} selected{{end}}>{{$.T "Off"}}</option>
+              <option value="info"{{if eq .Rule.NotifyMode "info"}} selected{{end}}>{{$.T "Info — every run"}}</option>
+              <option value="warning"{{if eq .Rule.NotifyMode "warning"}} selected{{end}}>{{$.T "Warning and above"}}</option>
+              <option value="error"{{if eq .Rule.NotifyMode "error"}} selected{{end}}>{{$.T "Error and above"}}</option>
+              <option value="critical"{{if eq .Rule.NotifyMode "critical"}} selected{{end}}>{{$.T "Critical only"}}</option>
+            </select>
+          </label>
+          <label class="field"><span class="field-label">{{$.T "Expected every (minutes)"}}</span><input class="input" type="number" name="schedule_minutes" min="0" max="43200" value="{{.Rule.ScheduleMinutes}}"></label>
+          <label class="field"><span class="field-label">{{$.T "Tolerance (minutes)"}}</span><input class="input" type="number" name="tolerance_minutes" min="0" max="10080" value="{{.Rule.ToleranceMinutes}}"></label>
+        </div>
+        <div class="field-row">
+          <label class="field grow"><span class="field-label">{{$.T "Weekday schedule (optional)"}}</span><input class="input mono" type="text" name="schedule_days" maxlength="64" value="{{.Rule.ScheduleDays}}" placeholder="{{$.T "Mon,Tue,Wed,Thu,Fri"}}"></label>
+          <label class="field"><span class="field-label">{{$.T "Time (UTC)"}}</span><input class="input" type="time" name="schedule_time" value="{{.Rule.ScheduleTime}}"></label>
+        </div>
+        <div class="field-row">
+          <label class="field grow"><span class="field-label">{{$.T "Destination email override"}}</span><input class="input" type="text" name="email_to" value="{{.Rule.EmailTo}}" placeholder="{{$.T "Leave empty to inherit machine or console recipients"}}"></label>
+          <label class="field"><span class="field-label">{{$.T "ntfy topic override"}}</span><input class="input" type="text" name="ntfy_topic" value="{{.Rule.NtfyTopic}}" maxlength="64" placeholder="{{$.T "Leave empty to inherit"}}"></label>
+        </div>
+        <div class="field-row">
+          <label class="field"><span class="field-label">{{$.T "Changed files threshold"}}</span><input class="input" type="number" name="modified_files_threshold" min="0" max="1000000000" value="{{.Rule.ModifiedFilesThreshold}}" step="1"></label>
+          <label class="field"><span class="field-label">{{$.T "Slow backup threshold (%)"}}</span><input class="input" type="number" name="duration_alert_percent" min="0" max="500" value="{{.Rule.DurationAlertPercent}}" step="1"></label>
+        </div>
+        <p class="field-hint">{{$.T "Set the interval to 0 to disable overdue alerts. Checks use the last clean success plus interval and tolerance."}}</p>
+        <div><button class="btn btn-secondary" type="submit">{{$.T "Save job rule"}}</button></div>
+      </form>
+    </section>
+    {{end}}
+  </div>
+  {{end}}
+
+  {{if and .IsAdmin .MergeMachines}}
+  <section class="panel" id="merge">
+    <div class="panel-head">
+      <div>
+        <h2>{{.T "machine.merge"}}</h2>
+        <p class="panel-sub">{{$.T "Moves the source machine's runs, alerts, restore tests, job/machine rules, tags, variables, config assignments and connector into this machine, then removes the source machine from the console. Duplicati data on both machines is untouched."}}</p>
+      </div>
+    </div>
+    <form method="post" action="{{.Base}}/machines/{{$m.ID}}/merge" class="inline-form" data-confirm="Merge the selected machine into {{$m.DisplayName}}? The source machine is removed from the console and its console history moves to this machine.">
+      {{template "csrf" .}}
+      <label class="field grow"><span class="field-label">{{$.T "Source machine"}}</span>
+        <select class="input select" name="source_id" required>
+          <option value="">{{$.T "Choose a machine to merge…"}}</option>
+          {{range .MergeMachines}}<option value="{{.ID}}">{{.DisplayName}} · {{default .ReportedMachineID .ID}}{{if eq .Status "revoked"}} {{$.T "(revoked)"}}{{end}}</option>{{end}}
+        </select>
+      </label>
+      <div class="filter-actions"><button class="btn btn-quiet-danger" type="submit">{{$.T "Merge source into this machine"}}</button></div>
+    </form>
+  </section>
+  {{end}}
+
+  {{if and .IsAdmin (not .Confidential)}}
+  <div class="grid-two" id="configs">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>{{.T "machine.assigned_backups"}}</h2>
+          <p class="panel-sub">{{$.T "Submitted backup configurations are pushed to this machine through the remote-control settings update. Unassigned backups are removed from the machine; remote backup files are not deleted."}}</p>
+        </div>
+      </div>
+      {{if .ConfigWarnings}}
+      <div class="alert alert-warning" role="status">{{template "icon-alert"}}<div><strong>{{$.T "Some configurations are held back"}}</strong><ul>{{range .ConfigWarnings}}<li>{{.}}</li>{{end}}</ul><p>{{$.T "Set the missing machine variables or fix secret usage; existing backups stay unchanged until then."}}</p><div><a class="btn btn-secondary btn-sm" href="#variables">{{$.T "Open machine variables"}}</a></div></div></div>
+      {{end}}
+      <form method="post" action="{{.Base}}/machines/{{$m.ID}}/configs" class="form-stack">
+        {{template "csrf" .}}
+        {{if .Configs}}
+        <div class="grant-grid">
+          <fieldset class="grant-card">
+            <legend>{{$.T "Configurations"}}</legend>
+            {{range .Configs}}
+            <label class="check-field"><input type="checkbox" name="config_ids" value="{{.ID}}"{{if .Selected}} checked{{end}}><span>{{.Name}}{{if .Missing}} <span class="badge badge-warning">{{$.T "Held back"}}</span>{{end}}</span></label>
+            {{if .Missing}}<span class="field-hint">{{.Missing}}</span>{{end}}
+            {{end}}
+          </fieldset>
+        </div>
+        <div><button class="btn btn-secondary" type="submit">{{$.T "Save assigned backups"}}</button></div>
+        {{else}}
+        <p class="panel-note">{{$.T "No submitted backup configurations exist yet."}} <a class="panel-link" href="{{.Base}}/configs/new">{{$.T "Create a configuration"}}</a> {{$.T "to assign it here."}}</p>
+        {{end}}
+      </form>
+    </section>
+
+    <section class="panel" id="variables">
+      <div class="panel-head">
+        <div>
+          <h2>{{.T "machine.variables"}}</h2>
+          <p class="panel-sub">{{$.T "Values referenced as"}} <code>${var:name}</code> in backup configurations. All values are encrypted at rest; secret values are never shown again.</p>
+        </div>
+      </div>
+      {{if .Variables}}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col">{{$.T "Name"}}</th><th scope="col">{{$.T "Value"}}</th><th scope="col">{{$.T "Updated"}}</th><th scope="col"></th></tr></thead>
+          <tbody>
+            {{range .Variables}}
+            <tr>
+              <td data-label="Name"><code>${var:{{.Name}}}</code>{{if .Secret}} <span class="badge badge-muted">{{$.T "Secret"}}</span>{{end}}</td>
+              <td data-label="Value"><span class="mono small">{{if .Secret}}{{$.T "Secret"}}{{else}}{{clip .ValueLabel 80}}{{end}}</span></td>
+              <td data-label="Updated">{{reltime .UpdatedAt}}</td>
+              <td class="cell-action">
+                <form method="post" action="{{$.Base}}/machines/{{$m.ID}}/variables/delete" data-confirm="Delete variable {{.Name}}? Configurations that require it will be held back.">
+                  {{template "csrf" $}}
+                  <input type="hidden" name="name" value="{{.Name}}">
+                  <button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Delete"}}</button>
+                </form>
+              </td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{else}}
+      <div class="empty-inline"><div><strong>{{$.T "No variables set for this machine yet"}}</strong><span>{{$.T "Add a value below when a configuration refers to ${var:name}."}}</span></div></div>
+      {{end}}
+      <form method="post" action="{{.Base}}/machines/{{$m.ID}}/variables" class="form-stack">
+        {{template "csrf" .}}
+        <div class="field-row">
+          <label class="field grow"><span class="field-label">{{$.T "Variable name"}}</span><input class="input" type="text" name="name" maxlength="64" pattern="[a-z][a-z0-9_]{0,63}" placeholder="{{$.T "s3_key_id"}}" required><span class="field-hint">{{$.T "Lowercase letters, digits and underscores; starts with a letter."}}</span></label>
+          <label class="field grow"><span class="field-label">{{$.T "Value"}}</span><input class="input" type="password" name="value" maxlength="4096" autocomplete="off" placeholder="{{$.T "Leave blank to keep the current value"}}"><span class="field-hint">{{$.T "A secret can only become plain together with a new value."}}</span></label>
+          <label class="check-field"><input type="checkbox" name="secret" value="1"><span>{{$.T "Secret"}}</span></label>
+        </div>
+        <div><button class="btn btn-secondary" type="submit">{{$.T "Save variable"}}</button></div>
+      </form>
+    </section>
+  </div>
+  {{end}}
+
+  <div class="grid-two">
+    <section class="panel">
+      <div class="panel-head"><div><h2>{{.T "machine.details"}}</h2><p class="panel-sub">{{$.T "Identity reported at registration and connection metadata"}}</p></div></div>
+      <dl class="detail-grid">
+        <div><dt>{{$.T "Console ID"}}</dt><dd class="mono">{{$m.ID}}</dd></div>
+        <div><dt>{{$.T "Reported machine ID"}}</dt><dd class="mono">{{default $m.ReportedMachineID "—"}}</dd></div>
+        <div><dt>{{$.T "Install ID"}}</dt><dd class="mono">{{default $m.InstallID "—"}}</dd></div>
+        <div><dt>{{$.T "Version"}}</dt><dd>{{default $m.Version "—"}}{{if olderVersion $m.Version .LatestVersion}} <span class="badge badge-warning" title="Latest on channel: {{.LatestVersion}}">{{$.T "Update available ("}}{{.LatestVersion}})</span>{{end}}</dd></div>
+        <div><dt>{{$.T "Operating system"}}</dt><dd>{{default $m.OS "—"}}</dd></div>
+        <div><dt>{{$.T "Package type"}}</dt><dd>{{default $m.PackageType "—"}}</dd></div>
+        <div><dt>{{$.T "Enrolled"}}</dt><dd>{{datetime $m.CreatedAt}}</dd></div>
+        <div><dt>{{$.T "Approved"}}</dt><dd>{{datetime $m.ApprovedAt}}</dd></div>
+        <div><dt>{{$.T "Last connected"}}</dt><dd>{{if $m.LastConnectedAt}}{{datetime $m.LastConnectedAt}}{{else}}{{$.T "Never"}}{{end}}</dd></div>
+        <div><dt>{{$.T "Last seen"}}</dt><dd>{{if $m.LastSeenAt}}{{datetime $m.LastSeenAt}} <span class="muted">({{reltime $m.LastSeenAt}})</span>{{else}}{{$.T "Never"}}{{end}}</dd></div>
+        <div><dt>{{$.T "Last disconnected"}}</dt><dd>{{if $m.LastDisconnectedAt}}{{datetime $m.LastDisconnectedAt}}{{else}}—{{end}}</dd></div>
+      </dl>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>{{.T "machine.reporting"}}</h2><p class="panel-sub">{{$.T "Pushed after every authenticated connection"}}</p></div>
+        <span class="badge badge-{{$m.SettingsClass}}"><span class="badge-dot" aria-hidden="true"></span>{{$m.SettingsLabel}}</span>
+      </div>
+      <dl class="detail-grid">
+        <div><dt>{{$.T "Latest version sent"}}</dt><dd>{{if gt $m.SettingsVersion 0}}{{$m.SettingsVersion}}{{else}}{{$.T "Not sent yet"}}{{end}}</dd></div>
+        <div><dt>{{$.T "Acknowledged version"}}</dt><dd>{{default $m.SettingsAckedVersionText "None"}}</dd></div>
+        <div><dt>{{$.T "Acknowledged at"}}</dt><dd>{{if $m.SettingsAckedAt}}{{datetime $m.SettingsAckedAt}}{{else}}—{{end}}</dd></div>
+        <div><dt>{{$.T "Callback delivery"}}</dt><dd>{{$.T "HTTP report and activity URLs include a per-machine secret derived from its token"}}</dd></div>
+      </dl>
+      {{if and $m.SettingsError (ne $m.ReportingState "paused")}}<p class="card-error">{{template "icon-alert"}}<span>{{$m.SettingsError}}</span></p>{{end}}
+      <p class="panel-note">{{$.T "The remote-control channel pushes reporting and activity URLs plus assigned backup configurations. Duplicati treats this update as a full replacement for console-managed backups. Optional direct-connection task controls are separate and only appear when configured."}}</p>
+      {{if $m.MetaPairs}}
+      <details class="disclosure">
+        <summary>{{$.T "Connection metadata"}} <span class="muted">({{len $m.MetaPairs}} {{$.T "fields)"}}</span></summary>
+        <dl class="meta-list">
+          {{range $m.MetaPairs}}<div><dt>{{.Key}}</dt><dd>{{default .Value "—"}}</dd></div>{{end}}
+        </dl>
+      </details>
+      {{end}}
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div><h2>{{.T "machine.runs"}}</h2><p class="panel-sub">{{$.T "Latest runs reported by this machine"}}</p></div>
+      <a class="panel-link" href="{{.Base}}/jobs?machine={{$m.ID}}">{{$.T "All runs"}} <span aria-hidden="true">→</span></a>
+    </div>
+    {{template "runTable" .RunsTable}}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div><h2>{{.T "machine.events"}}</h2><p class="panel-sub">{{$.T "Newest first"}}</p></div>
+      <a class="panel-link" href="{{.Base}}/events?machine={{$m.ID}}">{{$.T "Event logs"}} <span aria-hidden="true">→</span></a>
+    </div>
+    {{if .Events}}{{template "eventFeed" .Events}}{{else}}<div class="empty-inline"><div><strong>{{$.T "No events recorded for this machine yet"}}</strong><span>{{$.T "Connections, settings acknowledgements and backup outcomes will show up here."}}</span></div></div>{{end}}
+  </section>
+</div>
+{{end}}

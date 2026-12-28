@@ -1,0 +1,65 @@
+name: dupliconsole-integration
+
+services:
+  console:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: dupliconsole-integration-console:local
+    restart: "no"
+    environment:
+      BASE_URL: https://proxy
+      DATA_DIR: /data
+      LISTEN_ADDR: :8267
+      TRUSTED_PROXIES: none
+    volumes:
+      - console-data:/data
+
+  proxy:
+    image: caddy:2-alpine
+    restart: "no"
+    depends_on:
+      - console
+    ports:
+      - "127.0.0.1:18443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+
+  agent:
+    build:
+      context: .
+      dockerfile: agent/Dockerfile
+    image: dupliconsole-integration-agent:local
+    restart: "no"
+    depends_on:
+      - console
+      - proxy
+    environment:
+      ENROLL_TOKEN: ${ENROLL_TOKEN:-}
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        mkdir -p /source-data /backup-target
+        printf 'hello from the integration source\n' > /source-data/hello.txt
+        printf 'second file\n' > /source-data/notes.txt
+        dd if=/dev/zero of=/source-data/blob.bin bs=1024 count=64 2>/dev/null
+        exec duplicati-agent run \
+          --agent-registration-url="https://proxy/remotecontrol/register?enrollment_token=${ENROLL_TOKEN}" \
+          --webservice-interface=any \
+          --webservice-port=8210 \
+          --webservice-password=integration-pass \
+          --disable-pre-shared-key \
+          --webservice-api-only=true \
+          --server-datafolder=/data/Duplicati/ \
+          --allow-insecure-datafolder=true
+    volumes:
+      - agent-data:/data
+    ports:
+      - "127.0.0.1:18210:8210"
+
+volumes:
+  console-data:
+  agent-data:

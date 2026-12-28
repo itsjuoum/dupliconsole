@@ -1,0 +1,103 @@
+{{define "content"}}
+{{$c := .Config}}
+<a class="back-link" href="{{.Base}}/configs">{{$.T "← Configurations"}}</a>
+{{$submitted := eq $c.Status "submitted"}}
+<form method="post" action="{{if .IsNew}}{{.Base}}/configs{{else}}{{.Base}}/configs/{{$c.ID}}{{end}}" class="form-stack">
+  {{template "csrf" .}}
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{$.T "General"}}</h2>
+        <p class="panel-sub">{{if $submitted}}{{$.T "This configuration is submitted. Saving sends changes to assigned machines where the backup is applied."}}{{else}}{{$.T "Save a draft at any time. Submit when the configuration is ready to assign."}}{{end}}</p>
+      </div>
+      <span class="badge badge-{{if $submitted}}success{{else}}warning{{end}}"><span class="badge-dot" aria-hidden="true"></span>{{if $submitted}}{{$.T "Submitted"}}{{else}}{{$.T "Draft"}}{{end}}</span>
+    </div>
+    <div class="field-row">
+      <label class="field grow"><span class="field-label">{{$.T "Backup name"}}</span><input class="input" type="text" name="name" maxlength="120" value="{{$c.Name}}" required><span class="field-hint">{{$.T "May use placeholders such as"}} <code>Files on ${machinename}</code>.</span></label>
+      <label class="field grow"><span class="field-label">{{$.T "Description"}}</span><input class="input" type="text" name="description" maxlength="1000" value="{{$c.Description}}"></label>
+    </div>
+    {{if $submitted}}
+    <p class="panel-note">{{$.T "Encryption:"}} {{if $c.AutoPassphrase}}{{$.T "auto-generated key, shown once when submitted"}}{{else}}{{$.T "manual key stored in the console"}}{{end}}{{$.T ". Encryption cannot be changed after submission."}}</p>
+    {{else}}
+    <fieldset class="grant-card">
+      <legend>{{$.T "Encryption"}}</legend>
+      <label class="check-field"><input type="radio" name="encryption" value="auto"{{if $c.AutoPassphrase}} checked{{end}}><span>{{$.T "Auto generate encryption key on submit"}}</span></label>
+      <label class="check-field"><input type="radio" name="encryption" value="manual"{{if not $c.AutoPassphrase}} checked{{end}}><span>{{$.T "Manual enter an encryption key"}}</span></label>
+      <label class="field"><span class="field-label">{{$.T "Manual encryption key"}}</span><input class="input" type="password" name="passphrase" maxlength="4096" autocomplete="new-password" placeholder="{{if $c.HasManualKey}}Leave blank to keep the current key{{else}}Required for manual encryption{{end}}"><span class="field-hint">{{$.T "The generated key is shown once after submission. Keep it safe to restore outside the console."}}</span></label>
+    </fieldset>
+    {{end}}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{$.T "Destination"}}</h2>
+        <p class="panel-sub">{{$.T "Duplicati target URL. Paths and placeholders are evaluated on each machine, and values in the destination are URL-encoded when filled in."}}</p>
+      </div>
+    </div>
+    <label class="field"><span class="field-label">{{$.T "Target URL"}}</span><input class="input mono" type="text" name="target_url" maxlength="8192" value="{{$c.TargetURL}}" placeholder="s3://bucket/${machinename} or file:///backups/${machinename}"><span class="field-hint">{{$.T "Placeholders:"}} <code>${machineid}</code>, <code>${machinename}</code>, <code>${orgid}</code> and machine variables <code>${var:name}</code>.</span></label>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{$.T "Source data"}}</h2>
+        <p class="panel-sub">{{$.T "Paths are typed in and evaluated on the machine. Placeholders and non-secret variables are allowed."}}</p>
+      </div>
+    </div>
+    <label class="field"><span class="field-label">{{$.T "Source paths"}}</span><textarea class="input mono" name="sources" rows="4" placeholder="/srv/data/&#10;/etc/">{{$c.SourcesText}}</textarea><span class="field-hint">{{$.T "One path per line."}}</span></label>
+    <label class="field"><span class="field-label">{{$.T "Filters"}}</span><textarea class="input mono" name="filters" rows="3" placeholder="- *.tmp&#10;+ /etc/">{{$c.FiltersText}}</textarea><span class="field-hint">{{$.T "One filter per line. Prefix with"}} <code>+</code> to include or <code>-</code> to exclude; default is include.</span></label>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{$.T "Schedule"}}</h2>
+        <p class="panel-sub">{{$.T "When Duplicati should run this backup on each machine."}}</p>
+      </div>
+    </div>
+    <label class="check-field"><input type="checkbox" name="schedule_enabled" value="1"{{if $c.ScheduleRepeat}} checked{{end}}><span>{{$.T "Automatically run backups on a schedule"}}</span></label>
+    <div class="field-row">
+      <label class="field"><span class="field-label">{{$.T "Next run time (UTC)"}}</span><input class="input" type="time" name="schedule_time" value="{{default $c.ScheduleTime "12:00"}}"></label>
+      <label class="field"><span class="field-label">{{$.T "Repeat"}}</span><input class="input" type="text" name="schedule_repeat" maxlength="64" value="{{default $c.ScheduleRepeat "1D"}}" placeholder="1D"><span class="field-hint">{{$.T "Duplicati interval such as"}} <code>1D</code> or <code>1W</code>.</span></label>
+      <label class="field grow"><span class="field-label">{{$.T "Allowed days / rule (optional)"}}</span><input class="input" type="text" name="schedule_rule" maxlength="256" value="{{$c.ScheduleRule}}" placeholder="{{$.T "e.g. Mon,Tue,Wed,Thu,Fri"}}"></label>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{$.T "Options"}}</h2>
+        <p class="panel-sub">{{$.T "Retention and advanced Duplicati options. Secrets can be used in advanced option values and in the destination only."}}</p>
+      </div>
+    </div>
+    <div class="field-row">
+      <label class="field"><span class="field-label">{{$.T "Backup retention"}}</span>
+        <select class="input select" name="retention_mode">
+          <option value="keep_all"{{if eq $c.RetentionMode "keep_all"}} selected{{end}}>{{$.T "Keep all backups"}}</option>
+          <option value="older_than"{{if eq $c.RetentionMode "older_than"}} selected{{end}}>{{$.T "Delete backups older than"}}</option>
+          <option value="keep_n"{{if eq $c.RetentionMode "keep_n"}} selected{{end}}>{{$.T "Keep a specific number of backups"}}</option>
+          <option value="smart"{{if eq $c.RetentionMode "smart"}} selected{{end}}>{{$.T "Smart backup retention (1W:1D, 4W:1W, 12M:1M)"}}</option>
+          <option value="custom"{{if eq $c.RetentionMode "custom"}} selected{{end}}>{{$.T "Custom backup retention"}}</option>
+        </select>
+      </label>
+      <label class="field"><span class="field-label">{{$.T "Keep younger than (days)"}}</span><input class="input" type="number" name="retention_days" min="1" max="36500" value="{{$c.RetentionDays}}" placeholder="30"></label>
+      <label class="field"><span class="field-label">{{$.T "Versions to keep"}}</span><input class="input" type="number" name="retention_count" min="1" max="100000" value="{{$c.RetentionCount}}" placeholder="14"></label>
+      <label class="field grow"><span class="field-label">{{$.T "Custom retention policy"}}</span><input class="input mono" type="text" name="retention_policy" maxlength="500" value="{{$c.RetentionPolicy}}" placeholder="7D:U,1Y:1W"></label>
+    </div>
+    <label class="field"><span class="field-label">{{$.T "Advanced options"}}</span><textarea class="input mono" name="advanced_settings" rows="4" placeholder="{{$.T "dblock-size=50MB"}}">{{$c.AdvancedSettingsText}}</textarea><span class="field-hint">{{$.T "One option per line as"}} <code>name=value</code>, for example <code>dblock-size=50MB</code>.</span></label>
+  </section>
+
+  <div class="form-actions">
+    {{if $submitted}}
+    <button class="btn btn-primary" type="submit" name="action" value="save">{{$.T "Save changes"}}</button>
+    <span class="field-hint">{{$.T "Changes are pushed to every assigned machine; offline machines receive them on next connection."}}</span>
+    {{else}}
+    <button class="btn btn-secondary" type="submit" name="action" value="draft">{{$.T "Save draft"}}</button>
+    <button class="btn btn-primary" type="submit" name="action" value="submit">{{$.T "Submit configuration"}}</button>
+    <span class="field-hint">{{$.T "Submitting generates an encryption key if auto mode is selected and shows it once."}}</span>
+    {{end}}
+  </div>
+</form>
+{{end}}

@@ -1,0 +1,113 @@
+{{define "content"}}
+{{$c := .Case}}
+<a class="back-link" href="{{.Base}}/cases">{{$.T "← Alert cases"}}</a>
+<section class="panel machine-hero">
+  <div class="machine-hero-main">
+    <span class="avatar avatar-xl">{{initial $c.ProblemLabel}}</span>
+    <div class="machine-hero-text">
+      <div class="machine-hero-title">
+        <h2>{{$c.ProblemLabel}} · {{default $c.BackupName $c.BackupID}}</h2>
+        <span class="badge badge-{{$c.SeverityClass}}"><span class="badge-dot" aria-hidden="true"></span>{{$c.StatusLabel}}</span>
+        <span class="chip">{{$.T "Case #"}}{{$c.ID}}</span>
+        {{if gt $c.Incident 1}}<span class="chip">{{$.T "Incident"}} {{$c.Incident}}</span>{{end}}
+      </div>
+      <p>{{$.T "Machine"}} <a href="{{.Base}}/machines/{{$c.MachineID}}">{{default $c.MachineName "Unknown"}}</a> {{$.T "· backup"}} {{default $c.BackupName $c.BackupID}} <span class="mono small">{{$c.BackupID}}</span></p>
+      <p class="muted">{{$.T "Opened"}} {{datetime $c.OpenedAt}} {{$.T "· last reported"}} {{reltime $c.LastReportedAt}} · {{$c.Reports}} {{$.T "report(s) in this incident"}}</p>
+    </div>
+  </div>
+</section>
+
+{{if .IsAdmin}}
+{{if eq $c.Status "open"}}
+<div class="grid-two">
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{.T "case.resolve"}}</h2><p class="panel-sub">{{$.T "Close the case by hand when the problem is dealt with outside the console. A later report reopens it as a new incident."}}</p></div></div>
+    <form method="post" action="{{.Base}}/cases/{{$c.ID}}/resolve" class="form-stack">
+      {{template "csrf" .}}
+      <label class="field"><span class="field-label">{{$.T "Resolution note (optional)"}}</span><input class="input" type="text" name="note" maxlength="1000" placeholder="{{$.T "Why is this case being closed?"}}"></label>
+      <div><button class="btn btn-quiet-danger" type="submit">{{$.T "Resolve case"}}</button></div>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2>{{.T "case.acknowledge"}}</h2><p class="panel-sub">{{$.T "Marks the incident as being handled and records an optional ticket reference. New reports are still counted."}}</p></div></div>
+    <form method="post" action="{{.Base}}/cases/{{$c.ID}}/ack" class="form-stack">
+      {{template "csrf" .}}
+      <label class="field"><span class="field-label">{{$.T "Ticket / reference (optional)"}}</span><input class="input" type="text" name="reference" maxlength="120" placeholder="{{$.T "e.g. INC-1234"}}"></label>
+      <div><button class="btn btn-secondary" type="submit">{{$.T "Acknowledge case"}}</button></div>
+    </form>
+  </section>
+</div>
+{{end}}
+{{end}}
+
+<section class="panel">
+  <div class="panel-head"><div><h2>{{.T "case.details"}}</h2><p class="panel-sub">{{$.T "Identifiers and resolution details"}}</p></div></div>
+  <dl class="detail-grid">
+    <div><dt>{{$.T "Case ID"}}</dt><dd class="mono">{{$c.ID}}</dd></div>
+    <div><dt>{{$.T "Problem"}}</dt><dd>{{$c.ProblemLabel}}</dd></div>
+    <div><dt>{{$.T "Machine"}}</dt><dd><a href="{{.Base}}/machines/{{$c.MachineID}}">{{default $c.MachineName "Unknown"}}</a></dd></div>
+    <div><dt>{{$.T "Backup"}}</dt><dd>{{default $c.BackupName "—"}} <span class="mono small">{{$c.BackupID}}</span></dd></div>
+    <div><dt>{{$.T "Status"}}</dt><dd><span class="badge badge-{{$c.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{$c.StatusLabel}}</span></dd></div>
+    <div><dt>{{$.T "Incident"}}</dt><dd>{{$c.Incident}}</dd></div>
+    <div><dt>{{$.T "Reports in incident"}}</dt><dd>{{$c.Reports}}</dd></div>
+    <div><dt>{{$.T "Opened"}}</dt><dd>{{datetime $c.OpenedAt}}</dd></div>
+    <div><dt>{{$.T "Last reported"}}</dt><dd>{{datetime $c.LastReportedAt}}</dd></div>
+    {{if $c.ResolvedAt}}<div><dt>{{$.T "Resolved"}}</dt><dd>{{datetime $c.ResolvedAt}} · {{default $c.ResolvedReason "—"}}</dd></div>{{end}}
+    {{if $c.AcknowledgedAt}}<div><dt>{{$.T "Acknowledged"}}</dt><dd>{{datetime $c.AcknowledgedAt}} {{$.T "by"}} {{default $c.AcknowledgedBy "administrator"}}{{if $c.AcknowledgedRef}} · {{$c.AcknowledgedRef}}{{end}}</dd></div>{{end}}
+    {{if $c.TicketRef}}<div><dt>{{default $c.TicketProvider "PSA ticket"}}</dt><dd>{{if $c.TicketURL}}<a class="panel-link" href="{{$c.TicketURL}}" target="_blank" rel="noopener noreferrer">{{$c.TicketRef}}</a>{{else}}{{$c.TicketRef}}{{end}}</dd></div>{{end}}
+  </dl>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>{{.T "case.history"}} <span class="count-pill">{{len .Events}}</span></h2><p class="panel-sub">{{$.T "Newest first across all incidents of this case"}}</p></div></div>
+  {{if .Events}}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th scope="col">{{$.T "When"}}</th><th scope="col">{{$.T "Event"}}</th><th scope="col">{{$.T "Incident"}}</th><th scope="col">{{$.T "Source"}}</th><th scope="col">{{$.T "Detail"}}</th></tr></thead>
+      <tbody>
+        {{range .Events}}
+        <tr>
+          <td data-label="When" title="{{datetime .Time}}">{{reltime .Time}}<span class="item-sub">{{datetime .Time}}</span></td>
+          <td data-label="Event"><span class="badge badge-{{.KindClass}}"><span class="badge-dot" aria-hidden="true"></span>{{.KindLabel}}</span></td>
+          <td data-label="Incident" class="num">{{.Incident}}</td>
+          <td data-label="Source"><span class="chip">{{.SourceLabel}}</span></td>
+          <td data-label="Detail">{{.Detail}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <div class="empty-inline"><div><strong>{{$.T "No history entries"}}</strong><span>{{$.T "Events will appear as this case opens, repeats, is acknowledged or resolves."}}</span></div></div>
+  {{end}}
+</section>
+
+<section class="panel">
+  <div class="panel-head"><div><h2>{{.T "case.related_alerts"}} <span class="count-pill">{{len .Alerts}}</span></h2><p class="panel-sub">{{$.T "Alerts that belong to this problem on this backup"}}</p></div></div>
+  {{if .Alerts}}
+  <div class="alert-list">
+    {{range .Alerts}}
+    <article class="alert-row alert-row-{{.SeverityClass}}">
+      <span class="alert-marker" aria-hidden="true"></span>
+      <div class="alert-main">
+        <div class="alert-title-line">
+          <h3>{{.Title}}</h3>
+          <span class="badge badge-{{.SeverityClass}}"><span class="badge-dot" aria-hidden="true"></span>{{.KindLabel}} · {{categoryTitle .Severity}}</span>
+          <span class="badge badge-{{.StatusClass}}">{{categoryTitle .Status}}</span>
+        </div>
+        <p>{{.Detail}}</p>
+        <div class="event-meta">
+          {{if .RunID}}<a class="link-subtle" href="{{$.Base}}/jobs/{{.RunID}}">{{$.T "Open run"}}</a>{{end}}
+          <span>{{$.T "First seen"}} {{reltime .CreatedAt}}</span>
+          <span>{{$.T "Updated"}} {{reltime .UpdatedAt}}</span>
+          {{if .ResolvedAt}}<span>{{$.T "Resolved"}} {{reltime .ResolvedAt}}</span>{{end}}
+        </div>
+      </div>
+    </article>
+    {{end}}
+  </div>
+  {{else}}
+  <div class="empty-inline"><div><strong>{{$.T "No related alerts retained"}}</strong><span>{{$.T "Alert retention may have removed the underlying alerts while the case history remains."}}</span></div></div>
+  {{end}}
+</section>
+{{end}}

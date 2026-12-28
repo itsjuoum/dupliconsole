@@ -1,0 +1,35 @@
+{{define "content"}}
+<section class="auth-card" aria-labelledby="auth-title">
+  <a class="auth-brand" href="{{.Base}}/">
+    <img src="{{.Base}}/static/logo.svg" alt="" width="44" height="44">
+    <span class="auth-brand-text"><span class="brand-name">DupliConsole</span><span class="brand-sub">{{$.T "Backup operations"}}</span></span>
+  </a>
+  <div class="auth-heading">
+    <span class="eyebrow">{{.T "login.eyebrow"}}</span>
+    <h1 id="auth-title">{{.T "login.title"}}</h1>
+    <p>{{.T "login.subtitle"}}</p>
+  </div>
+  {{if .Notice}}<div class="alert alert-success" role="status">{{template "icon-check"}}<span>{{.T .Notice}}</span></div>{{end}}
+  {{if .Error}}<div class="alert alert-error" role="alert">{{template "icon-alert"}}<span>{{.T .Error}}</span></div>{{end}}
+  <form method="post" action="{{.Base}}/login" class="form-stack">
+    <input type="hidden" name="next" value="{{.Next}}">
+    <label class="field">
+      <span class="field-label">{{.T "login.username"}}</span>
+      <input class="input" type="text" name="username" value="{{default .Username "admin"}}" autocomplete="username" autocapitalize="none" required autofocus>
+    </label>
+    <label class="field">
+      <span class="field-label">{{.T "login.password"}}</span>
+      <input class="input" type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button class="btn btn-primary btn-block btn-lg" type="submit">{{.T "login.submit"}}</button>
+  </form>
+  {{if .SSOEnabled}}
+  <div class="auth-divider"><span>{{.T "login.or"}}</span></div>
+  <form method="get" action="{{.Base}}/sso/start">
+    <input type="hidden" name="next" value="{{.Next}}">
+    <button class="btn btn-secondary btn-block btn-lg" type="submit">{{.T "login.sso"}} {{.SSOProvider}}</button>
+  </form>
+  {{end}}
+  <p class="auth-foot">{{template "icon-lock"}}<span>{{.T "login.foot"}}</span></p>
+</section>
+{{end}}

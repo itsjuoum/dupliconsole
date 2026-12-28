@@ -1,0 +1,11 @@
+{{define "content"}}
+<section class="panel empty-state">
+  <span class="empty-icon">{{template "icon-search"}}</span>
+  <h2>{{.T .Heading}}</h2>
+  <p>{{.T .Message}}</p>
+  <div class="button-row">
+    <a class="btn btn-primary" href="{{.Base}}/">{{$.T "Back to overview"}}</a>
+    <a class="btn btn-secondary" href="{{.Base}}/machines">{{$.T "Machines"}}</a>
+  </div>
+</section>
+{{end}}

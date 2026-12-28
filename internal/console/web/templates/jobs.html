@@ -1,0 +1,106 @@
+{{define "content"}}
+<div class="page-heading">
+  <div>
+    <h2>{{.T "jobs.heading"}}</h2>
+    <p class="page-sub">{{$.T "Completion reports and activity snapshots from every enrolled machine."}}</p>
+  </div>
+</div>
+
+<form class="filter-bar" method="get" action="{{.Base}}/jobs" aria-label="{{$.T "Filter backup jobs"}}">
+  <label class="filter-field filter-field-wide">
+    <span class="field-label">{{.T "common.search"}}</span>
+    <input class="input" type="search" name="search" value="{{.Search}}" placeholder="{{$.T "Backup job, machine or id"}}">
+  </label>
+  <label class="filter-field">
+    <span class="field-label">{{.T "common.status"}}</span>
+    <select class="input select" name="status">
+      <option value="">{{.T "common.all_statuses"}}</option>
+      <option value="running"{{if eq .StatusFilter "running"}} selected{{end}}>{{$.T "Running"}}</option>
+      <option value="success"{{if eq .StatusFilter "success"}} selected{{end}}>{{$.T "Success"}}</option>
+      <option value="warning"{{if eq .StatusFilter "warning"}} selected{{end}}>{{$.T "Warnings"}}</option>
+      <option value="failed"{{if eq .StatusFilter "failed"}} selected{{end}}>{{$.T "Failed"}}</option>
+      <option value="interrupted"{{if eq .StatusFilter "interrupted"}} selected{{end}}>{{$.T "Interrupted"}}</option>
+    </select>
+  </label>
+  <label class="filter-field">
+    <span class="field-label">{{$.T "Group"}}</span>
+    <select class="input select" name="group">
+      <option value="">{{.T "common.all_groups"}}</option>
+      {{range .AllGroups}}<option value="{{.}}"{{if eq $.GroupFilter .}} selected{{end}}>{{.}}</option>{{end}}
+    </select>
+  </label>
+  <label class="filter-field filter-field-wide">
+    <span class="field-label">{{.T "common.machine"}}</span>
+    <select class="input select" name="machine">
+      <option value="">{{.T "common.all_machines"}}</option>
+      {{range .Machines}}<option value="{{.ID}}"{{if eq $.MachineFilter .ID}} selected{{end}}>{{.MachineName}}{{if eq .Status "revoked"}} {{$.T "(revoked)"}}{{end}}</option>{{end}}
+    </select>
+  </label>
+  <label class="filter-field">
+    <span class="field-label">{{$.T "Sort"}}</span>
+    <select class="input select" name="sort">
+      <option value="started"{{if eq .Sort "started"}} selected{{end}}>{{.T "common.newest_first"}}</option>
+      <option value="oldest"{{if eq .Sort "oldest"}} selected{{end}}>{{.T "common.oldest_first"}}</option>
+      <option value="machine"{{if eq .Sort "machine"}} selected{{end}}>{{$.T "Machine"}}</option>
+      <option value="backup"{{if eq .Sort "backup"}} selected{{end}}>{{$.T "Backup job"}}</option>
+      <option value="status"{{if eq .Sort "status"}} selected{{end}}>{{$.T "Status"}}</option>
+      <option value="duration"{{if eq .Sort "duration"}} selected{{end}}>{{$.T "Longest duration"}}</option>
+      <option value="storage"{{if eq .Sort "storage"}} selected{{end}}>{{$.T "Largest storage"}}</option>
+      <option value="uploaded"{{if eq .Sort "uploaded"}} selected{{end}}>{{$.T "Largest upload"}}</option>
+    </select>
+  </label>
+  <div class="filter-actions">
+    <button class="btn btn-secondary" type="submit">{{template "icon-search"}}<span>{{.T "common.apply_filters"}}</span></button>
+    {{if or .Filtered (ne .Sort "started")}}<a class="btn btn-quiet" href="{{.Base}}/jobs">{{.T "common.clear"}}</a>{{end}}
+  </div>
+</form>
+
+<div id="live-region" data-live-url="{{.LiveURL}}">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>{{if .Filtered}}{{.T "jobs.filtered_runs"}}{{else}}{{.T "jobs.all_runs"}}{{end}}</h2>
+        <p class="panel-sub">{{len .Runs}} {{$.T "shown ·"}} {{if eq .Sort "started"}}{{$.T "newest first"}}{{else}}{{$.T "sorted by"}} {{.Sort}}{{end}}{{if or .Filtered (ne .Sort "started")}} · <a href="{{.Base}}/jobs">{{$.T "clear filters"}}</a>{{end}}</p>
+      </div>
+      <div class="panel-actions">
+        <nav class="range-switch" aria-label="{{$.T "Jobs layout"}}">
+          <a class="{{if eq .View "table"}}is-active{{end}}" href="{{.TableURL}}">{{$.T "Table"}}</a>
+          <a class="{{if eq .View "cards"}}is-active{{end}}" href="{{.CardsURL}}">{{$.T "Cards"}}</a>
+        </nav>
+        <a class="panel-link" href="{{.ExportCSV}}">{{.T "common.export_csv"}}</a>
+        <a class="panel-link" href="{{.ExportJSON}}">{{.T "common.export_json"}}</a>
+      </div>
+    </div>
+    {{if eq .View "cards"}}
+    {{if .Runs}}
+    <ul class="run-cards">
+      {{range .Runs}}
+      <li class="run-card">
+        <div class="run-card-head">
+          <div class="run-card-title">
+            <span class="avatar avatar-sm">{{initial (default .BackupName .BackupID)}}</span>
+            <div>
+              <a class="item-title" href="{{.Href}}">{{default .BackupName .BackupID}}</a>
+              <span class="item-sub"><a href="{{.MachineHref}}">{{default .MachineName "Unknown machine"}}</a> {{$.T "· started"}} {{reltime .StartedAt}}</span>
+            </div>
+          </div>
+          <span class="badge badge-{{.StatusClass}}"><span class="badge-dot" aria-hidden="true"></span>{{.StatusLabel}}</span>
+        </div>
+        <div class="run-card-meta">
+          <span>{{.Duration}}</span>
+          <span>{{if gt .StorageBytes 0}}{{bytes .StorageBytes}}{{else}}—{{end}} {{$.T "storage"}}</span>
+          <span>{{if gt .UploadedBytes 0}}{{bytes .UploadedBytes}}{{else}}—{{end}} {{$.T "uploaded"}}</span>
+          <span>{{.WarningsCount}} / {{.ErrorsCount}} {{$.T "warn/err"}}</span>
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <div class="empty-state compact"><span class="empty-icon">{{template "icon-jobs"}}</span><h3>{{$.T "No runs in this view"}}</h3><p>{{$.T "Try clearing filters or check when machines next report."}}</p></div>
+    {{end}}
+    {{else}}
+    {{template "runTable" .RunsTable}}
+    {{end}}
+  </section>
+</div>
+{{end}}

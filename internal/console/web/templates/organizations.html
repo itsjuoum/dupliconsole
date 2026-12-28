@@ -1,0 +1,86 @@
+{{define "content"}}
+<div class="page-heading">
+  <div>
+    <h2>{{$.T "Organizations"}}</h2>
+    <p class="page-sub">{{$.T "Group machines into a hierarchy. Selecting an organization in the sidebar limits overview, machines, jobs, alerts, cases, events and exports to that organization and its sub-organizations."}}</p>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "Add organization"}}</h2>
+      <p class="panel-sub">{{$.T "Create a sub-organization under the root organization or any existing organization."}}</p>
+    </div>
+  </div>
+  <form method="post" action="{{.Base}}/organizations" class="field-row org-create-row">
+    {{template "csrf" .}}
+    <label class="field grow"><span class="field-label">{{$.T "Name"}}</span><input class="input" type="text" name="name" maxlength="80" placeholder="{{$.T "e.g. Customer A"}}" required></label>
+    <div class="field grow">
+      <span class="field-label">{{$.T "Parent organization"}}</span>
+      <details class="picker" data-picker data-placeholder="{{$.T "Select parent organization"}}">
+        <summary class="picker-trigger"><span class="picker-value" data-picker-label>{{range .Organizations}}{{if .IsRoot}}{{.Label}}{{end}}{{end}}</span></summary>
+        <div class="picker-panel">
+          <label class="picker-search">
+            {{template "icon-search"}}
+            <input type="search" data-picker-search placeholder="{{$.T "Search organizations"}}" aria-label="{{$.T "Search parent organizations"}}" autocomplete="off">
+          </label>
+          <div class="picker-options">
+            {{range .Organizations}}
+            <label class="picker-option">
+              <input type="radio" name="parent_id" value="{{.ID}}"{{if .IsRoot}} checked{{end}}>
+              <span data-picker-text>{{.Label}}</span>
+            </label>
+            {{end}}
+            <p class="picker-empty" data-picker-empty hidden>{{$.T "No matching organizations"}}</p>
+          </div>
+          <div class="picker-foot"><button class="btn btn-secondary btn-sm" type="button" data-picker-done>{{$.T "Done"}}</button></div>
+        </div>
+      </details>
+    </div>
+    <div class="filter-actions"><button class="btn btn-primary" type="submit">{{template "icon-plus"}}<span>{{$.T "Create organization"}}</span></button></div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{$.T "Organization hierarchy"}}</h2>
+      <p class="panel-sub">{{len .Organizations}} {{if eq (len .Organizations) 1}}{{$.T "organization"}}{{else}}{{$.T "organizations"}}{{end}}{{$.T ". Machine counts include machines assigned directly to each organization."}}</p>
+    </div>
+  </div>
+  <div class="org-list">
+    {{range .Organizations}}
+    <article class="org-row" data-depth="{{if gt .Depth 5}}5{{else}}{{.Depth}}{{end}}">
+      <div class="org-row-main">
+        <span class="avatar avatar-sm org-avatar">{{template "icon-folder"}}</span>
+        <div class="org-row-text">
+          <div class="org-row-title">
+            <strong>{{.Name}}</strong>
+            {{if .IsRoot}}<span class="badge badge-info">{{$.T "Root"}}</span>{{end}}
+            {{if .IsCurrent}}<span class="badge badge-success">{{$.T "Current view"}}</span>{{end}}
+          </div>
+          <p class="item-sub">{{if .ParentName}}{{$.T "Parent:"}} {{.ParentName}} · {{end}}{{.MachineCount}} {{if eq .MachineCount 1}}{{$.T "machine"}}{{else}}{{$.T "machines"}}{{end}} {{$.T "· Created"}} {{dateonly .CreatedAt}} · <span class="mono">{{.ID}}</span></p>
+        </div>
+      </div>
+      <div class="org-row-actions">
+        <details class="org-rename">
+          <summary class="btn btn-secondary btn-sm">{{$.T "Rename"}}</summary>
+          <form method="post" action="{{$.Base}}/organizations/{{.ID}}" class="org-rename-form">
+            {{template "csrf" $}}
+            <label class="field"><span class="field-label">{{$.T "Organization name"}}</span><input class="input" type="text" name="name" maxlength="80" value="{{.Name}}" aria-label="Name for {{.Name}}" required></label>
+            <div class="org-rename-actions"><button class="btn btn-primary btn-sm" type="submit">{{$.T "Save"}}</button></div>
+          </form>
+        </details>
+        {{if not .IsRoot}}
+        <form method="post" action="{{$.Base}}/organizations/{{.ID}}/delete" data-confirm="Delete organization {{.Name}}? It must have no child organizations or machines.">
+          {{template "csrf" $}}
+          <button class="btn btn-quiet-danger btn-sm" type="submit">{{$.T "Delete"}}</button>
+        </form>
+        {{end}}
+      </div>
+    </article>
+    {{end}}
+  </div>
+</section>
+{{end}}

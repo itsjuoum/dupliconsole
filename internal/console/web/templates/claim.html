@@ -1,0 +1,67 @@
+{{define "content"}}
+{{if .Missing}}
+<section class="panel empty-state">
+  <span class="empty-icon">{{template "icon-search"}}</span>
+  <h2>{{$.T "Claim link not found"}}</h2>
+  <p>{{$.T "This link is invalid, expired, or has already been replaced by a newer registration from the same machine."}}</p>
+  <div class="button-row">
+    <a class="btn btn-primary" href="{{.Base}}/machines">{{$.T "Go to machines"}}</a>
+  </div>
+</section>
+{{else}}
+{{$e := .Enrollment}}
+<div class="page-heading">
+  <div>
+    <a class="back-link" href="{{.Base}}/machines">{{$.T "← Machines"}}</a>
+    <h2>{{$.T "Enrollment request"}}</h2>
+    <p class="page-sub">{{$.T "A Duplicati machine is asking to connect to this console."}}</p>
+  </div>
+  {{if eq .Status "pending"}}<span class="badge badge-warning">{{$.T "Waiting for approval"}}</span>
+  {{else if eq .Status "approved"}}<span class="badge badge-success">{{$.T "Approved"}}</span>
+  {{else if eq .Status "rejected"}}<span class="badge badge-failed">{{$.T "Rejected"}}</span>
+  {{else}}<span class="badge badge-muted">{{$.T "Expired"}}</span>{{end}}
+</div>
+
+{{if .CanAct}}
+<div class="alert alert-info" role="note">{{template "icon-shield"}}<span>{{$.T "Only approve this request if you expected a machine to register. Machine names and identifiers are self-reported by the client."}}</span></div>
+{{end}}
+
+<section class="panel claim-panel">
+  <div class="claim-identity">
+    <span class="avatar avatar-lg">{{initial $e.MachineName}}</span>
+    <div>
+      <h3>{{$e.MachineName}}</h3>
+      <p class="muted mono">{{$e.MachineID}}</p>
+    </div>
+  </div>
+  <dl class="detail-grid">
+    <div><dt>{{$.T "Operating system"}}</dt><dd>{{default $e.OS "Not reported"}}</dd></div>
+    <div><dt>{{$.T "Duplicati version"}}</dt><dd>{{default $e.Version "Not reported"}}</dd></div>
+    <div><dt>{{$.T "Package type"}}</dt><dd>{{default $e.PackageType "Not reported"}}</dd></div>
+    <div><dt>{{$.T "Install ID"}}</dt><dd class="mono">{{default $e.InstallID "Not reported"}}</dd></div>
+    <div><dt>{{$.T "Requested"}}</dt><dd><time datetime="{{$e.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}">{{datetime $e.CreatedAt}}</time></dd></div>
+    <div><dt>{{if eq .Status "pending"}}{{$.T "Expires"}}{{else}}{{$.T "Requested expiry"}}{{end}}</dt><dd><time datetime="{{$e.ExpiresAt.Format "2006-01-02T15:04:05Z07:00"}}">{{datetime $e.ExpiresAt}}</time> <span class="muted">({{reltime $e.ExpiresAt}})</span></dd></div>
+  </dl>
+
+  {{if .CanAct}}
+  <div class="claim-actions">
+    <form method="post" action="{{.Base}}/enrollments/{{$e.ID}}/approve">
+      {{template "csrf" $}}
+      <button class="btn btn-primary" type="submit">{{template "icon-check"}}<span>{{$.T "Approve machine"}}</span></button>
+    </form>
+    <form method="post" action="{{.Base}}/enrollments/{{$e.ID}}/reject">
+      {{template "csrf" $}}
+      <button class="btn btn-secondary" type="submit">{{template "icon-x"}}<span>{{$.T "Reject request"}}</span></button>
+    </form>
+  </div>
+  {{else if eq .Status "approved"}}
+  <div class="alert alert-success" role="status">{{template "icon-check"}}<span>{{$.T "This machine was approved. It will collect its credentials on its next claim poll, or may already be connected."}}</span></div>
+  <div class="button-row"><a class="btn btn-primary" href="{{.Base}}/machines">{{$.T "View machines"}}</a></div>
+  {{else if eq .Status "rejected"}}
+  <div class="alert alert-error" role="status">{{template "icon-x"}}<span>{{$.T "This enrollment request was rejected. The machine cannot connect unless it registers again and is approved."}}</span></div>
+  {{else}}
+  <div class="alert alert-warning" role="status">{{template "icon-clock"}}<span>{{$.T "This enrollment request expired before it was approved. The machine must register again."}}</span></div>
+  {{end}}
+</section>
+{{end}}
+{{end}}
